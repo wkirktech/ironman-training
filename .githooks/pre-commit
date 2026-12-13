@@ -1,0 +1,12 @@
+#!/bin/sh
+# Blocks commits that contain a Discord webhook URL, Garmin tokens or the data folder.
+# Enable once per clone:  git config core.hooksPath .githooks
+if git diff --cached --name-only | grep -qE '^(data/|reports/|\.garminconnect)'; then
+    echo "pre-commit: refusing to commit data/, reports/ or Garmin tokens" >&2
+    exit 1
+fi
+if git diff --cached -U0 | grep -E '^\+' | grep -qiE 'discord(app)?\.com/api/webhooks/[0-9]+/'; then
+    echo "pre-commit: a Discord webhook URL is in the staged changes; remove it" >&2
+    exit 1
+fi
+exit 0

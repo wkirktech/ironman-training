@@ -1,0 +1,7 @@
+# Personal training data and generated reports stay local
+data/
+reports/
+*.bak*
+__pycache__/
+*.zip
+.env
