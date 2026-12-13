@@ -444,11 +444,20 @@ def knee_done(ss):
     return any(x["coach"] and ((x["coach"].get("done_flags") or 0) & 16 or any(s["set_kind"] == 3 for s in x["coach"]["sets"])) for x in ss)
 
 
+def yoga_held(c):
+    """Poses held 10 s+ (watch 12-13a logs hold_s per pose); None for older builds that logged no hold time."""
+    ys = [s for s in (c["sets"] if c else []) if s.get("set_kind") == 9]
+    if not any(s.get("hold_s") for s in ys):
+        return None
+    return sum((s.get("hold_s") or 0) >= 10 for s in ys)
+
+
 def yoga_text(x):
     c = x["coach"]
     poses = c["presses"] if c else 0
+    h = yoga_held(c)
     ok = x["mins"] >= YOGA_MIN
-    return ("&#10003;" if ok else "&#10007;") + f" Yoga {fmt_min(x['mins'])}" + (f" &middot; {poses} poses" if poses else ""), ok
+    return ("&#10003;" if ok else "&#10007;") + f" Yoga {fmt_min(x['mins'])}" + (f" &middot; {poses} poses" if poses else "") + (f", {h} held 10s+" if h is not None else ""), ok
 
 
 def strength_cell(x):
@@ -666,7 +675,8 @@ def build(rows, day, hist):
             done.append(f"• **{x['name']}** {fmt_min(x['mins'])}" + (f", {x['r']['mi']:.1f} mi" if x["r"]["mi"] >= 0.1 else ""))
         elif x["kind"] == "yoga":
             c = x["coach"]
-            done.append(f"• **Yoga** {fmt_min(x['mins'])}" + (f", {c['presses']} poses" if c and c["presses"] else ""))
+            done.append(f"• **Yoga** {fmt_min(x['mins'])}" + (f", {c['presses']} poses" if c and c["presses"] else "")
+                        + (f" ({yoga_held(c)} held 10s+)" if yoga_held(c) is not None else ""))
     if walks:
         vw = [x for x in walks if x["coach"] and x["coach"]["session_mode"] == 6]
         done.append(f"• **Walks:** {len(walks)}, {fmt_min(sum(x['mins'] for x in walks))}"
