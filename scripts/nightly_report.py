@@ -724,7 +724,10 @@ def main():
         os.makedirs(OUT, exist_ok=True)
         sys.stdout = sys.stderr = open(os.path.join(OUT, "nightly.log"), "a", encoding="utf-8")
         print(f"\n--- {dt.datetime.now():%Y-%m-%d %H:%M}")
-    day = dt.date.fromisoformat(args[args.index("--date") + 1]) if "--date" in args else dt.date.today()
+    now = dt.datetime.now()
+    # runs at 23:59; if the PC slept and it fires after midnight, still report the day that just ended
+    default_day = (now - dt.timedelta(days=1)).date() if now.hour < 5 else now.date()
+    day = dt.date.fromisoformat(args[args.index("--date") + 1]) if "--date" in args else default_day
     if "--no-pull" not in args:
         import garmin_sync   # phone -> Garmin Connect -> here; no cable needed
         print(garmin_sync.sync())
