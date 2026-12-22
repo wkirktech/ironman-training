@@ -54,6 +54,15 @@ SHORT_MIN = 3     # non-walk sessions shorter than this are tests / mis-starts: 
 YOGA_MIN = 10     # a yoga session counts as done at 10+ minutes (pose hold times come with the watch countdown)
 WALK_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]   # dataviz categorical order
 KIND = {0: "Warm-up", 1: "Work", 2: "Aux round", 3: "Knee move", 5: "Power", 7: "Burnout", 9: "Yoga pose"}
+# Aux moves per lift day: (4 slots, {slot: every-other-time alternate}). Watch 12-22a logs aux sets with
+# exercise = 1 + slot (+10 = the alternate); 0 = older builds (shown as "Aux round").
+AUX = [(["KB Top Press", "2-Arm KB Swings", "SA Anti-Rotation", "Face Pulls"], {}),
+       (["SL Deadlift (slow)", "Two-Arm Row", "Hip Thrusts", "SL Stair Steps"], {0: "SL Deadlift (bar)"}),
+       (["Quarter Squat (fast)", "Weighted Pull-up", "Suitcase Carry", "Toes to Bar"], {0: "Box Squat (explode)"}),
+       (["Bulgarian Split Squat", "Low Row", "Farmers Carry", "KB Snatch"], {0: "OH Reverse Lunge"})]
+# Bonus sets (set_kind 14, exercise = index; mirror of Program.BONUS, only ever appended to)
+BONUS = ["Hip Thrust", "Leg Extension", "Leg Curl", "Hip Abductor", "Hip Adductor", "Dips", "Rope Dips", "Pull-ups",
+         "Weighted Pull-ups", "Ab Slider", "Back Extension", "Weighted Back Ext", "Side Leg Raise"]
 
 
 # ---------- watch ----------
@@ -313,9 +322,16 @@ def set_groups(c):
         elif m in HOME and k in (6, 7, 8):
             names = HOME[m][1]
             name = names[s["exercise"]] if s["exercise"] < len(names) else f"Exercise {s['exercise'] + 1}"
-        elif m == 0 and k in (0, 1):
+        elif m == 0 and k in (0, 1, 13):
             d = LIFT_DAYS[(c["lift_day"] or 1) - 1]
-            name = (d[2] if c["at_home"] else d[1]) + (" warm-up" if k == 0 else "")
+            name = (d[2] if c["at_home"] else d[1]) + {0: " warm-up", 1: "", 13: " pyramid"}[k]
+        elif k == 14:
+            e = s["exercise"]
+            name = "Bonus: " + (BONUS[e] if e < len(BONUS) else f"move {e + 1}")
+        elif k == 2 and s["exercise"] and m == 0:
+            slot, alt = (s["exercise"] - 1) % 10, s["exercise"] > 10
+            names, alts = AUX[(c["lift_day"] or 1) - 1]
+            name = "Aux: " + (alts.get(slot) if alt and slot in alts else names[slot] if slot < len(names) else f"move {slot + 1}")
         else:
             name = KIND.get(k, f"Kind {k}")
         name = fix.get("rename", {}).get(name, name)
