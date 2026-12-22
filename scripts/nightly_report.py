@@ -1,4 +1,4 @@
-"""Nightly Ironman report (Windows task "ZenSniper Ironman Nightly", 9:00 PM).
+"""Nightly Ironman report (Windows task "ZenSniper Ironman Nightly", 11:59 PM).
 
 python nightly_report.py [--no-pull] [--no-post] [--no-open] [--date YYYY-MM-DD]
   Pulls new activities + step files off the watch (if it's plugged in), then builds
@@ -48,6 +48,8 @@ HOME = {2: ("Home A Vest", ["Vest Pull-ups", "Vest Dips", "Negative Pull-ups", "
 WEIGHTED = {"Vest Pull-ups", "Vest Dips", "Weighted Knee Raise", "Vest Push-ups", "Weighted Lunge", "SL Deadlift",
             "KB Gorilla Row", "OH Reverse Lunge",
             "Lunge (1 KB)", "Lunge (2 KB)", "Single KB Swing", "Two-Hand KB Swing"}
+RUN_CAD = 70      # FIT cadence is strides/min: a minute averaging 70+ (140 steps/min) inside a walk = running
+RUN_MIN = 2       # a walk with this many running minutes is labeled Walk/Run (user 12-22: one card, same chart)
 SHORT_MIN = 3     # non-walk sessions shorter than this are tests / mis-starts: left out of the report
 YOGA_MIN = 10     # a yoga session counts as done at 10+ minutes (pose hold times come with the watch countdown)
 WALK_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]   # dataviz categorical order
@@ -266,6 +268,11 @@ def walk_chart(walks):
         g.append(f"<text x='{x(i):.1f}' y='{H - 5}' font-size='10' text-anchor='middle' fill='#8a92a3'>{i}m</text>")
     leg = " &middot; ".join(f"<span style='color:{WALK_COLORS[k % len(WALK_COLORS)]}'>&#9632;</span> {t}" for k, (t, r) in enumerate(walks))
     return "".join(g) + f"</svg><div class='sub'>HR per minute: {leg} (green band = Z2 113-132)</div>"
+
+
+def run_minutes(recs):
+    """Minutes whose average cadence is running pace (unrecorded running inside a walk)."""
+    return sum(1 for h, c in minute_series(recs) if c and c >= RUN_CAD)
 
 
 def coach_name(c):
@@ -582,22 +589,32 @@ def build(rows, day, hist):
         h.append("<div class='card muted'>No activities found for today.</div>")
 
     walks = [x for x in today if x["kind"] == "walk"]
-    if walks:
-        steps_w = [x["coach"]["walk_steps"] for x in walks if x["coach"] and x["coach"].get("walk_steps")]
-        head = f"{len(walks)} walk{'s' if len(walks) > 1 else ''} &middot; {fmt_min(sum(x['mins'] for x in walks))}" 
+    is_run = lambda x: x["kind"] == "cardio" and x["r"]["sport"] == "running"
+    moves = [x for x in today if x["kind"] == "walk" or is_run(x)]   # walks + runs share one card and chart
+    for x in moves:
+        x["recs"] = x["coach"]["recs"] if x["coach"] else read_fit(os.path.join(ir.FIT, x["r"]["file"]))[1]
+        x["run_min"] = x["mins"] if is_run(x) else run_minutes(x["recs"])
+        x["label"] = "Run" if is_run(x) else (x["name"] + "/Run" if x["run_min"] >= RUN_MIN else x["name"])
+    if moves:
+        counts = {}
+        for x in moves:
+            k = "run" if is_run(x) else ("walk/run" if x["label"].endswith("/Run") else "walk")
+            counts[k] = counts.get(k, 0) + 1
+        head = ", ".join(f"{n} {k}{'s' if n > 1 else ''}" for k, n in counts.items()) + f" &middot; {fmt_min(sum(x['mins'] for x in moves))}"
         rows_t = []
-        for x in walks:
+        for x in moves:
             r, c = x["r"], x["coach"]
-            st = c.get("walk_steps") if c else None
-            rows_t.append(f"<tr><td>{r['t'].strftime('%I:%M %p').lstrip('0')}</td><td>{x['name']}{f" ({c['vest_lb']} lb)" if c and c.get("vest_lb") else ""}</td><td>{fmt_min(x['mins'])}</td>"
+            rows_t.append(f"<tr><td>{r['t'].strftime('%I:%M %p').lstrip('0')}</td><td>{x['label']}{f" ({c['vest_lb']} lb)" if c and c.get("vest_lb") else ""}</td><td>{fmt_min(x['mins'])}</td>"
+                          f"<td>{fmt_min(x['run_min']) if x['run_min'] else '-'}</td>"
                           f"<td>{r['mi']:.2f}</td><td>{f'{r['hr']:.0f} / {r['maxhr']:.0f}' if r['hr'] else '-'}</td></tr>")
-        series = [(x["r"]["t"].strftime('%I:%M %p').lstrip('0'), x["coach"]["recs"] if x["coach"] else read_fit(os.path.join(ir.FIT, x["r"]["file"]))[1]) for x in walks]
-        h.append(f"<div class='card'><h3>Walks &middot; {head}</h3>" + walk_chart(series)
-                 + "<table><tr><th>Start</th><th>Type</th><th>Time</th><th>mi</th><th>HR avg / max</th></tr>" + "".join(rows_t) + "</table></div>")
+        series = [(x["r"]["t"].strftime('%I:%M %p').lstrip('0') + " " + x["label"], x["recs"]) for x in moves]
+        h.append(f"<div class='card'><h3>Walks &amp; runs &middot; {head}</h3>" + walk_chart(series)
+                 + "<table><tr><th>Start</th><th>Type</th><th>Time</th><th>Running</th><th>mi</th><th>HR avg / max</th></tr>" + "".join(rows_t) + "</table>"
+                 + f"<div class='sub'>Walk/Run = a walk with {RUN_MIN}+ minutes at running cadence (140+ steps/min). Points and training minutes are unchanged: runs count as cardio, walks don't.</div></div>")
         summary.append(head.replace(" &middot; ", ", "))
 
     for x in today:
-        if x["kind"] == "walk":
+        if x in moves:
             continue
         r, c = x["r"], x["coach"]
         when = r["t"].strftime('%I:%M %p').lstrip('0')
@@ -680,7 +697,8 @@ def build(rows, day, hist):
     if walks:
         vw = [x for x in walks if x["coach"] and x["coach"]["session_mode"] == 6]
         done.append(f"• **Walks:** {len(walks)}, {fmt_min(sum(x['mins'] for x in walks))}"
-                    + (f", incl. {fmt_min(sum(x['mins'] for x in vw))} vest walking @ {vw[0]['coach'].get('vest_lb') or 40} lb" if vw else ""))
+                    + (f", incl. {fmt_min(sum(x['mins'] for x in vw))} vest walking @ {vw[0]['coach'].get('vest_lb') or 40} lb" if vw else "")
+                    + (f" · {len(wr)} walk/run ({fmt_min(sum(x['run_min'] for x in wr))} running)" if (wr := [x for x in walks if x["label"].endswith("/Run")]) else ""))
     adds = []
     for x in today:
         if x["kind"] == "addon":
