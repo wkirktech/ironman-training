@@ -62,7 +62,8 @@ AUX = [(["KB Top Press", "2-Arm KB Swings", "SA Anti-Rotation", "Face Pulls"], {
        (["Bulgarian Split Squat", "Low Row", "Farmers Carry", "KB Snatch"], {0: "OH Reverse Lunge"})]
 # Bonus sets (set_kind 14, exercise = index; mirror of Program.BONUS, only ever appended to)
 BONUS = ["Hip Thrust", "Leg Extension", "Leg Curl", "Hip Abductor", "Hip Adductor", "Dips", "Rope Dips", "Pull-ups",
-         "Weighted Pull-ups", "Ab Slider", "Back Extension", "Weighted Back Ext", "Side Leg Raise"]
+         "Weighted Pull-ups", "Ab Slider", "Back Extension", "Weighted Back Ext", "Side Leg Raise",
+         "SL Deadlift", "Pistol Squat", "BOSU Pistol Squat"]
 
 
 # ---------- watch ----------
