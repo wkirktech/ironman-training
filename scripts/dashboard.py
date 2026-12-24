@@ -332,6 +332,10 @@ def live_steps(today, max_age=600):
         c = {}
     v = None
     try:
+        import sys
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:   # phone_server loads this file by path, so scripts/ is not on sys.path
+            sys.path.insert(0, here)
         import garmin_sync
         st = (garmin_sync.client().get_user_summary(today.isoformat()) or {}).get("totalSteps")
         v = dict(steps=int(st or 0), at=dt.datetime.now().strftime("%H:%M"))
