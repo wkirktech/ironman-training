@@ -84,6 +84,95 @@ CTL_DAYS, ATL_DAYS = 42, 7   # fitness / fatigue time constants (days), the usua
 EST_DAYS = 42                # the 1RM estimate looks at work sets of the last 6 weeks only (user 12-23)
 
 
+# ---- Planned workouts (user 12-23): Google Calendar is the plan, read through its secret iCal address ----
+# .env (gitignored): GCAL_ICS_URL=https://calendar.google.com/calendar/ical/.../basic.ics
+# (Google Calendar > Settings > your calendar > Integrate calendar > Secret address in iCal format).
+# Cached to data/planned.ics; refetched when older than PLAN_TTL, the cache is used when offline.
+PLAN_ICS = os.path.join(ROOT, "data", "planned.ics")
+PLAN_TTL = 30 * 60
+PLAN_BACK, PLAN_AHEAD = 70, 120   # days of plan the page carries
+# kind -> (calendar summary pattern, dashboard category). First match wins, so lift comes before grip
+# ("Forge upper + grip + yoga" is a lift day) and reminders are skipped before anything else.
+PLAN_KINDS = [("skip", r"max test week|review|reminder|plan block", None),
+              ("knee", r"knee", "mobility"), ("bands", r"bands", "mobility"),
+              ("lift", r"🏋|\bd[1-4]\b|forge|home [ab]|max test|squat|bench|deadlift|press|lift", "strength"),
+              ("grip", r"grip", "strength"), ("swim", r"swim|🏊", "cardio"), ("bike", r"bike|🚴", "cardio"),
+              ("run", r"\brun\b|🏃", "cardio"), ("yoga", r"yoga|🧘", "mobility")]
+# a planned item counts as done when the day's workouts (watch sessions + nightly scored items) match
+PLAN_DONE = {"knee": r"knee night", "bands": r"bands", "grip": r"grip", "swim": r"swim", "bike": r"bike",
+             "run": r"\brun", "yoga": r"yoga"}
+
+
+def _env(key):
+    p = os.path.join(ROOT, ".env")
+    if os.path.exists(p):
+        for line in open(p, encoding="utf-8"):
+            k, _, v = line.strip().partition("=")
+            if k.strip() == key:
+                return v.strip().strip('"').strip("'")
+    return os.environ.get(key)
+
+
+def _plan_ics():
+    import time
+    url = _env("GCAL_ICS_URL")
+    fresh = os.path.exists(PLAN_ICS) and time.time() - os.path.getmtime(PLAN_ICS) < PLAN_TTL
+    if url and not fresh:
+        try:
+            import urllib.request
+            body = urllib.request.urlopen(url, timeout=10).read()
+            if body.lstrip().startswith(b"BEGIN:VCALENDAR"):
+                open(PLAN_ICS, "wb").write(body)
+        except Exception as e:   # offline or the address was reset: keep the last copy
+            print("planned: calendar fetch failed, using the cache:", e, file=sys.stderr)
+    return open(PLAN_ICS, "rb").read() if os.path.exists(PLAN_ICS) else None
+
+
+def planned(sessions, days):
+    """{date: [{t: title, k: kind, cat, at: 'HH:MM', done: bool}]} from the calendar; [] when it is not set up."""
+    import re
+    raw = _plan_ics()
+    if not raw:
+        return {}
+    try:
+        import icalendar, recurring_ical_events
+    except ImportError:
+        print("planned: pip install icalendar recurring-ical-events", file=sys.stderr)
+        return {}
+    today = TODAY()
+    cal = icalendar.Calendar.from_ical(raw)
+    evs = recurring_ical_events.of(cal).between(today - dt.timedelta(days=PLAN_BACK), today + dt.timedelta(days=PLAN_AHEAD))
+    text = {}   # date -> lowercase text of what was done that day
+    for s in sessions:   # any strength session but the grip one fills a planned lift slot
+        w = s["workout"] or ""
+        text.setdefault(s["date"], []).append(w + (" __lift__" if s["cat"] == "strength" and w.strip().lower() != "grip" else ""))
+    for r in days:
+        text.setdefault(r["d"], []).extend([r["wk"]] + list(r["it"]))
+    out = {}
+    for e in evs:
+        if str(e.get("STATUS", "")).upper() == "CANCELLED":
+            continue
+        title = str(e.get("SUMMARY", "")).strip()
+        low = title.lower()
+        kind = next(((k, c) for k, pat, c in PLAN_KINDS if re.search(pat, low)), None)
+        if not kind or kind[0] == "skip":
+            continue
+        st = e["DTSTART"].dt
+        if isinstance(st, dt.datetime):
+            st = st.astimezone() if st.tzinfo else st
+            d, at = st.date(), st.strftime("%H:%M")
+        else:
+            d, at = st, ""
+        k = d.isoformat()
+        did = " | ".join(text.get(k, [])).lower()
+        done = "__lift__" in did if kind[0] == "lift" else bool(re.search(PLAN_DONE[kind[0]], did))
+        t = re.sub(r"^[^\w(]+", "", title).strip() or title   # drop the leading emoji
+        out.setdefault(k, []).append(dict(t=t, k=kind[0], cat=kind[1], at=at, done=done))
+    for v in out.values():
+        v.sort(key=lambda x: x["at"])
+    return out
+
+
 def category(s):
     """Filter group of one session: strength / cardio / walk / mobility (user 12-23: no 'other')."""
     t = s["type"]
@@ -270,6 +359,9 @@ select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-o
 .day .n b{color:var(--fg);font-weight:600}.day .pd{display:flex;gap:3px;flex-wrap:wrap}.day .pd i{width:8px;height:8px;border-radius:50%}
 .detail{background:var(--panel2);border-radius:10px;padding:12px;min-height:200px}.detail h3{margin:0 0 4px;font-size:15px}.detail .row{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--grid)}
 .detail .row i{width:10px;height:10px;border-radius:3px;display:inline-block}.detail .row .m{color:var(--mute);font-size:12px}
+.day .pd i.pl{background:transparent!important;border:1.5px solid;opacity:.45}.day.fut{background:transparent;border:1px dashed var(--line)}
+.day .ok{color:var(--acc);font-weight:700}.day .miss{color:#e5534b;font-weight:600;font-size:11px}
+.detail .row.pl{opacity:.55}.detail .row.pl i{background:transparent!important;border:1.5px solid}.detail .st{font-size:12px}.detail .st.ok{color:var(--acc)}.detail .st.miss{color:#e5534b}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid);white-space:nowrap}
 th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.tbox{max-height:60vh;overflow:auto;border-radius:8px}.tbox th{position:sticky;top:0;background:var(--panel);z-index:1}
 .tag{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}.empty{color:var(--mute);padding:30px 0;text-align:center}
@@ -288,7 +380,7 @@ th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.
 <div class="qcard"><h2><span>Engine</span></h2><div class="quad" id="qeng"></div></div>
 <div class="qcard"><h2><span>Habits · this week</span></h2><div class="quad" id="qhab"></div></div>
 </div>
-<div class="card" style="margin-bottom:12px"><h2>Workout calendar</h2><p class="sub">Done workouts · dots by type · the number is the day's points · tap a day</p>
+<div class="card" style="margin-bottom:12px"><h2>Workout calendar</h2><p class="sub">Solid = done · hollow = planned (Google Calendar) · ✓ all planned done · ✕ missed · the number is the day's points · tap a day</p>
 <div class="legend" id="lcal"></div><div class="cal"><div><div class="calhead"><button id="prev" aria-label="Previous month">‹</button><b id="mlab"></b><button id="next" aria-label="Next month">›</button></div><div class="cgrid" id="cgrid"></div></div><div class="detail" id="detail"></div></div></div>
 <div class="grid2">
 <div class="card"><h2>Points per day</h2><p class="sub">Bars by grade · dashed = daily share of the week target</p><div class="chart" id="cpts"></div></div>
@@ -430,6 +522,7 @@ function quads(days, sx) {
 
 // ---- calendar of done workouts ----
 let calMonth = S.today.slice(0, 7), calSel = S.today;
+const P = D.plan || {}, tm12 = t => { const [h, m] = t.split(":").map(Number); return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 function calendar() {
   const [Y, M] = calMonth.split("-").map(Number), first = `${calMonth}-01`, start = monday(first), byS = {}, byD = Object.fromEntries(D.days.map(d => [d.d, d]));
   D.sessions.forEach(s => (byS[s.date] ??= []).push(s));
@@ -438,14 +531,18 @@ function calendar() {
   let h = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<div class="wd">${x}</div>`).join("");
   for (let i = 0; i < 42; i++) { const d = addDays(start, i); if (i >= 35 && d.slice(0, 7) !== calMonth) break;
     const ss = byS[d] || [], out = d.slice(0, 7) !== calMonth, day = byD[d], cats = [...new Set(ss.map(s => s.cat))];
-    h += `<button class="day${out ? " out" : ""}${d === S.today ? " today" : ""}${d === calSel ? " sel" : ""}" data-d="${d}" ${out ? "disabled" : ""} aria-label="${md(d)}, ${ss.length} sessions${day && day.pts ? ", " + day.pts + " points" : ""}">
-      <span class="n">${+d.slice(8)}${day && day.pts ? `<b>${day.pts}</b>` : ""}</span><span class="pd">${cats.map(c => `<i style="background:${CATS[c][1]}"></i>`).join("")}</span></button>`; }
+    const pl = P[d] || [], todo = [...new Set(pl.filter(p => !p.done && !cats.includes(p.cat)).map(p => p.cat))], left = pl.filter(p => !p.done).length;
+    const mark = !pl.length || d > S.today ? "" : !left ? '<span class="ok">✓</span>' : d < S.today ? `<span class="miss">✕${pl.length > 1 ? " " + (pl.length - left) + "/" + pl.length : ""}</span>` : "";
+    h += `<button class="day${out ? " out" : ""}${d > S.today && !ss.length ? " fut" : ""}${d === S.today ? " today" : ""}${d === calSel ? " sel" : ""}" data-d="${d}" ${out ? "disabled" : ""} aria-label="${md(d)}, ${ss.length} sessions${pl.length ? `, ${pl.length - left} of ${pl.length} planned done` : ""}${day && day.pts ? ", " + day.pts + " points" : ""}">
+      <span class="n">${+d.slice(8)}${mark}${day && day.pts ? `<b>${day.pts}</b>` : ""}</span><span class="pd">${cats.map(c => `<i style="background:${CATS[c][1]}"></i>`).join("")}${todo.map(c => `<i class="pl" style="border-color:${CATS[c][1]}"></i>`).join("")}</span></button>`; }
   $("#cgrid").innerHTML = h;
   $("#cgrid").querySelectorAll(".day:not(.out)").forEach(b => b.addEventListener("click", () => { calSel = b.dataset.d; calendar(); }));
   const ss = byS[calSel] || [], day = byD[calSel];
   $("#detail").innerHTML = `<h3>${wd(calSel)} ${md(calSel)}</h3><div class="mute" style="font-size:12px;margin-bottom:6px">${day && day.pts ? `${day.pts} pts · ${esc(day.g)}` : "no points"}${day && day.steps != null ? ` · ${Math.round(day.steps).toLocaleString()} steps` : ""}${day && day.rhr ? ` · resting HR ${day.rhr}` : ""}</div>` +
     (ss.map(s => `<div class="row"><i style="background:${CATS[s.cat][1]}"></i><div><b>${esc(s.workout)}</b><div class="m">${esc(s.start)} · ${hm(s.minutes || 0)}${s.avg_hr ? ` · avg HR ${s.avg_hr}` : ""}${s.z2_min ? ` · Z2 ${Math.round(s.z2_min)}m` : ""}${s.miles ? ` · ${s.miles.toFixed(2)} mi` : ""}${s.sets ? ` · ${s.sets} sets` : ""}${s.top_lb ? ` · top ${s.top_lb} lb` : ""}</div></div><div class="m">${s.load ? "load " + s.load : ""}</div></div>`).join("")
-      || '<div class="empty" style="padding:20px 0">Rest day</div>') + (day && Object.keys(day.it).length ? `<div class="m" style="margin-top:8px;color:var(--mute);font-size:12px">Points: ${Object.entries(day.it).map(([k, v]) => esc(k) + " " + v).join(" · ")}</div>` : "");
+      || (P[calSel] ? "" : '<div class="empty" style="padding:20px 0">Rest day</div>')) +
+    ((P[calSel] || []).length ? `<div class="m" style="margin:10px 0 2px;color:var(--mute);font-size:12px">Planned</div>` + P[calSel].map(p => `<div class="row${p.done ? "" : " pl"}"><i style="${p.done ? "background" : "border-color"}:${CATS[p.cat][1]}"></i><div><b>${esc(p.t)}</b><div class="m">${p.at ? tm12(p.at) : "all day"}</div></div><div class="st ${p.done ? "ok" : calSel < S.today ? "miss" : ""}">${p.done ? "✓ done" : calSel < S.today ? "✕ missed" : calSel === S.today ? "today" : "planned"}</div></div>`).join("") : "") +
+    (day && Object.keys(day.it).length ? `<div class="m" style="margin-top:8px;color:var(--mute);font-size:12px">Points: ${Object.entries(day.it).map(([k, v]) => esc(k) + " " + v).join(" · ")}</div>` : "");
 }
 $("#prev").addEventListener("click", () => { const [y, m] = calMonth.split("-").map(Number), d = new Date(y, m - 2, 15); calMonth = d.toISOString().slice(0, 7); calendar(); });
 $("#next").addEventListener("click", () => { const [y, m] = calMonth.split("-").map(Number), d = new Date(y, m, 15); calMonth = d.toISOString().slice(0, 7); calendar(); });
@@ -522,7 +619,7 @@ hero(); calendar(); render();
 def page():
     data = load()
     rows, sessions, lifts, grip = data
-    payload = dict(days=rows, sessions=sessions, lifts=lifts, grip=grip,
+    payload = dict(days=rows, sessions=sessions, lifts=lifts, grip=grip, plan=planned(sessions, rows),
                    weeks=[[a.isoformat(), b.isoformat(), m, l, p] for a, b, m, l, p in WEEKS], fpts=FOUNDATION_PTS,
                    phases=[[n, a.isoformat(), b.isoformat()] for n, a, b in PHASES])
     j = lambda o: json.dumps(o, separators=(",", ":")).replace("</", "<\\/")
