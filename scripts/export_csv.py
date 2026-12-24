@@ -5,7 +5,7 @@ python export_csv.py   writes data/export/{lifts,days,sessions}.csv and prints t
 lifts.csv     every set: the old Google Sheet history (data/lifts_history.csv) + every Iron Coach set from the
               watch, with data/corrections.json applied. Yoga poses and knee moves are left out (no reps / load).
 days.csv      one row per day: steps, step grade (vest boost), vest minutes, training minutes, points, grade.
-sessions.csv  one row per activity: workout, minutes, HR, sets, reps, volume (reps x lb), top weight, Z2 minutes.
+sessions.csv  one row per activity: workout, minutes, HR, sets, reps, volume (reps x lb), top weight, Z2 minutes, minutes per zone Z1-Z5 (zones).
 """
 import csv, datetime as dt, os, sys
 
@@ -18,7 +18,8 @@ OUT = os.path.join(ir.ROOT, "data", "export")
 HISTORY = os.path.join(ir.ROOT, "data", "lifts_history.csv")
 MANUAL = os.path.join(ir.ROOT, "data", "lifts_manual.csv")   # self-reported lifts (date_est = 1 when approximate)
 KINDS = {0: "warm-up", 1: "work", 2: "aux", 5: "power", 6: "work", 7: "burnout", 8: "hold",
-         10: "work", 11: "burnout", 12: "hold", 13: "pyramid", 14: "bonus", 20: "bonus app", 21: "grip test"}
+         10: "work", 11: "burnout", 12: "hold", 13: "pyramid", 14: "bonus", 20: "bonus app", 21: "grip test",
+         22: "max test"}   # 22 = monthly 1RM test (Iron Coach, planned 12-23)
 LIFT_FIELDS = ["date", "date_est", "source", "workout", "exercise", "kind", "set", "reps", "weight_lb", "hold_s", "note"]
 
 
@@ -40,14 +41,14 @@ def watch_sets(x):
     return out
 
 
-def z2_min(x):
-    """Minutes in Z2 (HR 113-132, nightly ZONES) for one session; '' when the file has no heart rate."""
+def zone_min(x):
+    """Minutes per HR zone Z1-Z5 (nightly ZONES: Z2 = 113-132) for one session; None when the file has no heart rate."""
     try:
         recs = x["coach"]["recs"] if x["coach"] else nr.read_fit(os.path.join(ir.FIT, x["r"]["file"]))[1]
         z = nr.zone_split(recs)
-        return round(z[1] / 60, 1) if sum(z) else ""
+        return [round(v / 60, 1) for v in z] if sum(z) else None
     except Exception:
-        return ""
+        return None
 
 
 def export(rows=None, hist=None):
@@ -71,7 +72,7 @@ def export(rows=None, hist=None):
                              sets=len(ls), reps=sum(int(l["reps"]) for l in work),
                              volume_lb=round(sum(int(l["reps"]) * float(l["weight_lb"]) for l in work if l["weight_lb"])),
                              top_lb=max((float(l["weight_lb"]) for l in ls if l["weight_lb"]), default=""),
-                             z2_min=z2_min(x)))
+                             z2_min=(zm := zone_min(x)) and zm[1] or "", zones="|".join(f"{v:g}" for v in zm) if zm else ""))
         pts = nr.day_points(ss)
         p = sum(v for k, v in pts)
         st = hist.get(d)
