@@ -1,6 +1,6 @@
 """Daytime Garmin sync (user 12-24): every 30 min from 6:00 to 23:30, by the task "ZenSniper Garmin Day Sync".
 
-Pulls today's activities, steps and recovery from Garmin Connect, then rebuilds data/export/*.csv, so the dashboard
+Pulls today's activities and steps (recovery stays nightly) from Garmin Connect, then rebuilds data/export/*.csv, so the dashboard
 and the phone widgets show a workout soon after the watch syncs, not only after the 11:59 PM nightly report.
 Posts nothing. One line per run goes to data/day_sync.log (kept to the last 500 lines).
 """
@@ -11,10 +11,25 @@ sys.path.insert(0, HERE)
 LOG = os.path.join(os.path.dirname(HERE), "data", "day_sync.log")
 
 
+def light_sync(gs):
+    """Activities + steps for today only. Recovery (resting HR, HRV, VO2 max: about 6 calls) is left to the nightly
+    report: it changes once a day, and fewer calls keep the account far from Garmin's limits (user 12-24)."""
+    try:
+        g = gs.client()
+    except Exception as e:
+        return f"garmin connect: not logged in or login failed ({type(e).__name__}); run `python scripts/garmin_sync.py login`"
+    try:
+        new = gs.sync_activities(g, 1)
+        gs.sync_steps(g, 1)
+        return "garmin connect: " + (f"{len(new)} new: " + ", ".join(new) if new else "no new activities") + "; steps updated"
+    except Exception as e:
+        return f"garmin connect: sync failed ({type(e).__name__}: {e})"
+
+
 def main():
     import garmin_sync, export_csv
     t0 = dt.datetime.now()
-    status = garmin_sync.sync(1)   # never raises
+    status = light_sync(garmin_sync)   # never raises
     try:
         export_csv.export()
         built = "csv rebuilt"
