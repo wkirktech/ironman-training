@@ -27,7 +27,16 @@ WEEKS = [(dt.date(2026, 12, 1), dt.date(2026, 12, 9), 0, "Sick (paused)", 0),
          (dt.date(2026, 12, 10), dt.date(2026, 12, 13), 70, "Comeback week 1 (short)", 12),
          (dt.date(2026, 12, 14), dt.date(2026, 12, 20), 180, "Comeback week 2", 20),
          (dt.date(2026, 12, 21), dt.date(2026, 12, 27), 180, "Comeback week 3", 20),
-         (dt.date(2026, 12, 28), dt.date(2027, 1, 3), 120, "Dead week", 14)]
+         (dt.date(2026, 12, 28), dt.date(2027, 1, 3), 150, "Max tests + easy week", 18),
+         # Foundation blocks (plans/blocks_2027-01_02.md): 3 lift weeks (D1-D4) + a dead week with no main lifts
+         (dt.date(2027, 1, 4), dt.date(2027, 1, 10), 300, "Block 1 week 1", 28),
+         (dt.date(2027, 1, 11), dt.date(2027, 1, 17), 330, "Block 1 week 2", 28),
+         (dt.date(2027, 1, 18), dt.date(2027, 1, 24), 360, "Block 1 week 3", 28),
+         (dt.date(2027, 1, 25), dt.date(2027, 1, 31), 240, "Dead week (no main lifts)", 20),
+         (dt.date(2027, 2, 1), dt.date(2027, 2, 7), 330, "Block 2 week 1 (max tests)", 28),
+         (dt.date(2027, 2, 8), dt.date(2027, 2, 14), 360, "Block 2 week 2", 28),
+         (dt.date(2027, 2, 15), dt.date(2027, 2, 21), 390, "Block 2 week 3", 28),
+         (dt.date(2027, 2, 22), dt.date(2027, 2, 28), 270, "Dead week (no main lifts)", 20)]
 FOUNDATION_MIN, FOUNDATION_PTS = 180, 28
 PHASES = [("Restart plan", dt.date(2026, 12, 10), dt.date(2027, 1, 3)), ("Foundation", dt.date(2027, 1, 4), RACE)]
 STEP_GOAL = 10000
