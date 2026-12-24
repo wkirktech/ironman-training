@@ -35,7 +35,7 @@ WEEK_GOALS = {"Grip": 3, "Bands": 3, "Knee night": 7}
 # Main lifts: every name they had in the old sheet and on the watch.
 LIFTS = {"Front squat": ("BB Front Squats", "Front Squat", "BB Front Squats/Power Clean"),
          "Bench": ("BB Bench Press", "Bench Press", "Bench Press pyramid", "BB Bench Press + Snatch Balance"),
-         "Deadlift": ("Dead Stop Trap Bar DL", "Trap Bar Deadlift", "BB Deadlift"),
+         "Deadlift": ("Dead Stop Trap Bar DL", "Trap Bar Deadlift", "BB Deadlift", "Deadlift"),
          "Press": ("BB OH Press", "Overhead Press")}
 TODAY = lambda: dt.datetime.now().date()
 
@@ -90,7 +90,7 @@ def load():
     days = {r["date"]: r for r in _read("days.csv")}
     sessions = _read("sessions.csv")
     today = TODAY()
-    est, tested, old = {}, {}, {}   # (lift, date) -> (value, set text); lift -> best of the old sheet
+    est, tested, old, top, allsets = {}, {}, {}, {}, []   # (lift, date) -> (value, set text); top: (lift, date) -> heaviest work set (w, reps)
     for r in _read("lifts.csv"):
         lift = next((k for k, names in LIFTS.items() if r["exercise"] in names), None)
         w, n = _num(r["weight_lb"]), _num(r["reps"])
@@ -103,6 +103,11 @@ def load():
             continue
         if r["kind"] not in ("work", "pyramid", "power") or n > 10 or r["source"].startswith("sheet"):
             continue   # the old Google Sheet may hold someone else's numbers (user 12-23): left out
+        if r["kind"] == "work":
+            allsets.append((lift, r["date"], w, n))
+            # the day's top work set (set 3 on the watch): sets of 3+ reps beat a single, so a max attempt is not a "top set"
+            if (n >= 3, w, n) > ((top[key][1] >= 3,) + top[key] if key in top else (False, 0, 0)):
+                top[key] = (w, n)
         v = w * 36 / (37 - n) if n > 1 else w   # Brzycki: the more cautious of the common formulas
         if v > est.get(key, (0,))[0]:
             est[key] = (round(v), f"{w:g} x {n:g}")
@@ -144,8 +149,16 @@ def load():
         e = [dict(d=k[1], v=v[0], set=v[1]) for k, v in sorted(est.items(), key=lambda kv: kv[0][1]) if k[0] == name]
         t = [dict(d=k[1], v=v[0], set=v[1], by=v[2]) for k, v in sorted(tested.items(), key=lambda kv: kv[0][1]) if k[0] == name]
         recent = [x for x in e if x["d"] >= lo]
+        tops = [dict(d=k[1], w=v[0], n=v[1]) for k, v in sorted(top.items(), key=lambda kv: kv[0][1]) if k[0] == name]
+        last = tops[-1] if tops else None
+        # PR = the heaviest top set done for at least as many reps as the last one (so 185 x 5 is held against 5-rep sets)
+        prs = [dict(d=d_, w=w_, n=n_) for l_, d_, w_, n_ in allsets if l_ == name and last and n_ >= last["n"]]
+        pr = max(prs, key=lambda x: (x["w"], x["n"], x["d"])) if prs else None
+        before = [x for x in prs if x["d"] < last["d"]] if last else []
+        prev = max((x["w"] for x in before), default=None)
+        status = None if not last else "new" if prev is None or last["w"] > prev else "tie" if last["w"] == prev else "below"
         lifts[name] = dict(est=e, tested=t, recent=max(recent, key=lambda x: x["v"]) if recent else None,
-                           test=t[-1] if t else None, old=old.get(name))
+                           test=t[-1] if t else None, old=old.get(name), tops=tops, last=last, pr=pr, status=status)
     return rows, sessions, lifts, grip
 
 
@@ -280,7 +293,7 @@ th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.
 <div class="card"><h2>Hours by sport, by week</h2><p class="sub">Swim · bike · run · strength · mobility (walks left out)</p><div class="legend" id="lsport"></div><div class="chart" id="csport"></div></div>
 <div class="card"><h2>Resting heart rate</h2><p class="sub">Beats per minute, the watch's daily low (mostly while asleep) · today is left out until tonight's sleep · watch the 7-day average, not one day</p><div class="chart" id="crhr"></div></div>
 </div>
-<div class="card" style="margin-bottom:12px"><h2>Strength trend</h2><p class="sub">Estimated 1-rep max per session (Brzycki, from the best work set), last 12 months · ◆ = tested max from the watch · hover a point</p><div class="panels" id="pstr"></div></div>
+<div class="card" style="margin-bottom:12px"><h2>Strength trend</h2><p class="sub">Colored = estimated 1-rep max · gray = top work set (set 3) · dashed = top-set PR · ◆ = tested max · last 12 months · hover a point</p><div class="panels" id="pstr"></div></div>
 <div class="grid2">
 <div class="card"><h2>Steps</h2><p class="sub">Daily steps · dashed = 10k goal</p><div class="chart" id="csteps"></div></div>
 <div class="card"><h2>Grip strength</h2><p class="sub">Weekly high score per hand · lb</p><div class="legend"><span><i style="background:var(--c1)"></i>Right</span><span><i style="background:var(--c2)"></i>Left</span></div><div class="chart" id="cgrip"></div></div>
@@ -392,7 +405,10 @@ function quads(days, sx) {
   const L = D.lifts, anyTest = Object.values(L).some(x => x.test);
   $("#qsnote").textContent = Object.values(L).every(x => x.test && x.test.by === "watch") ? "" : "~ = estimate until the watch max test";
   $("#qstr").innerHTML = Object.keys(LIFTC).map(k => { const x = L[k], t = x.test, r = x.recent;
-    return cell(k, t ? `${t.v}<small> lb</small>` : r ? `~${r.v}<small> lb</small>` : "–", t ? (t.by === "you" ? `your max · ${md(t.d)}` : `tested ${md(t.d)}`) : r ? `from ${r.set} · ${md(r.d)}` : "no sets in 6 weeks"); }).join("");
+    const ls = x.last, pr = x.pr, newPr = x.status === "new", share = ls && pr ? Math.min(1, ls.w / pr.w) : 0;
+    const bar = ls && pr ? `<div class="pbar" title="last top set vs PR"><i style="width:${share * 100}%;background:${newPr ? "var(--acc)" : "var(--c1)"}"></i></div>
+      <div class="d" style="margin-top:4px">last ${ls.w}×${ls.n}</div><div class="d">${newPr ? '<span class="ok">new PR 🏆</span>' : x.status === "tie" ? '<span class="ok">ties PR</span>' : `PR ${pr.w}×${pr.n}`}</div>` : "";
+    return cell(k, t ? `${t.v}<small> lb</small>` : r ? `~${r.v}<small> lb</small>` : "–", t ? (t.by === "you" ? `your max · ${md(t.d)}` : `tested ${md(t.d)}`) : r ? `est. from ${r.set}` : "no sets in 6 weeks", bar); }).join("");
   const form = E.form ?? 0, fl = form > 5 ? ["Fresh", "ok"] : form >= -10 ? ["Neutral", ""] : form >= -30 ? ["Building", "warnc"] : ["Heavy load", "badc"];
   const rd = E.rhr7 != null && E.rhr28 != null ? E.rhr7 - E.rhr28 : null;
   $("#qeng").innerHTML = cell("Zone 2 this week", "", `of ${E.z2_target} min target`, gauge(w.z2, E.z2_target)) +
@@ -470,8 +486,10 @@ function render() {
     const p = document.createElement("div"); p.className = "panel"; const top = x.test || x.recent;
     p.innerHTML = `<div class="pk"><span style="color:var(--fg);font-size:14px"><span class="tag" style="background:${LIFTC[k]}"></span>${k}</span><b>${top ? (x.test ? "" : "~") + top.v : "–"}<span> lb</span></b></div><div class="mute" style="font-size:12px">${x.test ? (x.test.by === "you" ? "your max, set " : "tested ") + md(x.test.d) : x.recent ? "estimate, last 6 weeks" : "no recent sets"}</div><div class="chart" style="min-height:150px"></div>`;
     $("#pstr").appendChild(p);
-    todo.push(() => lines(p.querySelector(".chart"), [{name: "Estimate", color: LIFTC[k], pts: est.map(e => ({d: e.d, v: e.v, info: e.set}))}, {name: "Tested", color: "#efefef", diamond: true, dotsOnly: true, pts: tst.map(e => ({d: e.d, v: e.v, info: e.set}))}],
-      {aria: k + " 1-rep max", H: 150, empty: "No sets in the last 12 months."})); });
+    const tops = x.tops.filter(t => t.d >= slo);
+    todo.push(() => lines(p.querySelector(".chart"), [{name: "Estimate", color: LIFTC[k], pts: est.map(e => ({d: e.d, v: e.v, info: e.set}))},
+      {name: "Top set", color: "#9c9c9c", pts: tops.map(t => ({d: t.d, v: t.w, info: t.w + "×" + t.n}))}, {name: "Tested", color: "#efefef", diamond: true, dotsOnly: true, pts: tst.map(e => ({d: e.d, v: e.v, info: e.set}))}],
+      {aria: k + " 1-rep max", H: 150, ref: x.pr ? x.pr.w : null, empty: "No sets in the last 12 months."})); });
   todo.forEach(f => f());   // draw once all 4 panels have their width
   bars($("#csteps"), days.filter(d => d.steps != null), [{color: d => d.steps >= 1e4 ? "var(--good)" : "#4a4a4a", get: d => d.steps}], {aria: "Steps per day", ref: 1e4, fmt: v => v >= 1000 ? v / 1000 + "k" : v,
     tip: d => `<b>${wd(d.d)} ${md(d.d)}</b><br>${Math.round(d.steps).toLocaleString()} steps${d.sg ? " · " + esc(d.sg) : ""}`});
