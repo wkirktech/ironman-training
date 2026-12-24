@@ -318,13 +318,16 @@ def summary(data=None):
     g = grip[-1] if grip else None
     best = lambda col: max((x[col] for x in grip[:-1]), default=0)
     # day score (user 12-24): training points + step points against a daily target; today uses the live Garmin steps
-    import day_score as ds
+    import importlib, day_score as ds
+    importlib.reload(ds)   # the phone server keeps modules loaded: pick up rule changes without a restart
     live = live_steps(today)
     def sc(r, day):
         st = r.get("steps")
         if day == today and ok_live(live):
             st = max(st or 0, live["steps"])
-        return dict(d=day.isoformat(), pts=r.get("pts", 0), g=r.get("g", ""), steps=st, target=ds.day_target(day, label), **ds.score(r.get("pts", 0), st))
+        x = dict(d=day.isoformat(), pts=r.get("pts", 0), g=r.get("g", ""), steps=st, target=ds.day_target(day, label), **ds.score(r.get("pts", 0), st))
+        x["dg"] = ds.day_grade(x["score"], x["target"])   # day grade (rebalance 12-24): score vs target
+        return x
     wdays = [sc(by.get((a + dt.timedelta(days=i)).isoformat(), {}), a + dt.timedelta(days=i)) for i in range((today - a).days + 1)]
     s_tgt, s_str = ds.week_target(a, b, label)
     s_now = sum(x["score"] for x in wdays)
@@ -342,7 +345,7 @@ def summary(data=None):
                   score_pace=("rest" if not s_tgt else "stretch" if s_now >= s_str else "done" if s_now >= s_tgt else "ahead" if s_now >= s_exp * 1.15 and s_exp else "on track" if s_now >= s_exp else "behind"),
                   days_hit=sum(1 for x in wdays if x["target"] and x["score"] >= x["target"]), days_so_far=len(wdays), scores=wdays),
         day=dict(pts=t.get("pts", 0), grade=t.get("g", ""), steps=t.get("steps"), mins=t.get("tm", 0), workouts=t.get("wk", ""),
-                 **{k: wdays[-1][k] for k in ("tp", "sp", "score", "target")} if wdays else {}),
+                 **{k: wdays[-1][k] for k in ("tp", "sp", "score", "target", "dg")} if wdays else {}),
         streak=streak, steps7=round(sum(st7) / len(st7)) if st7 else None, steps7_hit=sum(1 for v in st7 if v >= STEP_GOAL),
         pts7=[dict(d=r.get("d", ""), pts=r.get("pts", 0)) for r in last7],
         grip=dict(date=g["date"], right=g["right"], left=g["left"], right_pr=bool(best("right") and g["right"] > best("right")),
@@ -582,7 +585,7 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&
 const CATS = {strength: ["Strength", "var(--c1)"], cardio: ["Cardio", "var(--c2)"], mobility: ["Mobility", "var(--c3)"], walk: ["Walks", "var(--c5)"]};
 const SPORTS = {swim: ["Swim", "var(--c7)"], bike: ["Bike", "var(--c4)"], run: ["Run", "var(--c2)"], strength: ["Strength", "var(--c1)"], mobility: ["Mobility", "var(--c3)"]};
 const LIFTC = {"Front squat": "var(--c1)", "Bench": "var(--c2)", "Deadlift": "var(--c3)", "Press": "var(--c4)"};
-const GRADEC = g => ({"A+++": "#5fd16f", "A+": "#3fbf52", "A": "#22a63a", "B": "#1a8a2e", "C": "#1d6b2a"}[g] || "#3a4a3d");
+const GRADEC = g => ({"A+++": "#5fd16f", "A++": "#4fc861", "A+": "#3fbf52", "A": "#22a63a", "B": "#1a8a2e", "C": "#1d6b2a"}[g] || "#3a4a3d");
 const PACE = {stretch: ["★ stretch hit", "ok"], done: ["✓ target hit", "ok"], ahead: ["▲ ahead", "ok"], "on track": ["● on track", "ok"], behind: ["▼ behind", "badc"], rest: ["rest week", "mute"]};
 const hm = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m` : `${Math.round(m)}m`;
 const md = d => new Date(d + "T12:00").toLocaleDateString("en-US", {month: "short", day: "numeric"});
@@ -816,7 +819,7 @@ def card(post=False):
             "behind": ("behind", "#f18a59"), "rest": ("rest week", "#9c9c9c")}
     p, pc = pace.get(w["pts_pace"], ("", "#9c9c9c"))
     m, mc = pace.get(w["min_pace"], ("", "#9c9c9c"))
-    gc = {"A+++": "#5fd16f", "A+": "#3fbf52", "A": "#22a63a", "B": "#1a8a2e", "C": "#1d6b2a"}
+    gc = {"A+++": "#5fd16f", "A++": "#4fc861", "A+": "#3fbf52", "A": "#22a63a", "B": "#1a8a2e", "C": "#1d6b2a"}
     mx = max([d["pts"] for d in w["daily"]] + [1])
     a = dt.date.fromisoformat(w["start"])
     done = {d["d"]: d for d in w["daily"]}

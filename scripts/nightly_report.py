@@ -19,7 +19,7 @@ MON = os.path.join(ROOT, "data", "fit", "Monitor")
 STEPS_CSV = os.path.join(ROOT, "data", "steps.csv")
 OUT = os.path.join(ROOT, "reports", "nightly")
 
-TIERS = [(30000, "A+++"), (25000, "A+"), (20000, "A"), (15000, "B"), (10000, "C")]
+from day_score import STEP_TIERS as TIERS   # C 7.5k / B 10k / A 15k / A+ 20k / A++ 25k / A+++ 30k (rebalance 12-24)
 # Training minutes target per plan week (walks don't count: they're recovery / steps).
 # Weeks run Monday-Sunday from Dec 14 (user 12-13); Dec 10-13 is a short first week.
 # (start, end, training minutes target, label, training points target)
@@ -152,12 +152,13 @@ VEST_BOOST = [20, 30, 45]   # vest-walk minutes for +1 / +2 / +3 grades, once 10
 
 
 def grade(steps, vest=0):
-    """Step grade with the vest boost: C 10k / B 15k / A 20k / A+ 25k / A+++ 30k, +1 per vest tier, capped at A+++."""
-    up = [g for t, g in reversed(TIERS)]   # C, B, A, A+, A+++
+    """Step grade with the vest boost: C 7.5k / B 10k / A 15k / A+ 20k / A++ 25k / A+++ 30k,
+    +1 per vest tier once 10k is reached, capped at A+++."""
+    up = [g for t, g in reversed(TIERS)]   # C, B, A, A+, A++, A+++
     i = sum(steps >= t for t, g in TIERS) - 1
     if i < 0:
         return "<C"
-    boost = sum(vest >= m for m in VEST_BOOST)
+    boost = sum(vest >= m for m in VEST_BOOST) if steps >= 10000 else 0
     return up[min(i + boost, len(up) - 1)] + (f" (vest {vest:.0f}m)" if boost else "")
 
 
@@ -488,7 +489,11 @@ def session(r, cache={}):
             name = "Indoor bike" if r["sport"] == "cycling" and r["indoor"] else ir.NAME.get(r["sport"], r["sport"].title())
         else:
             kind, name = "other", ir.NAME.get(r["sport"], r["sport"].title())
-        cache[r["file"]] = dict(kind=kind, name=name, coach=c)
+        run_min = 0
+        if kind == "walk":   # jogging inside a walk = cardio minutes (rebalance 12-24)
+            recs = c["recs"] if c else read_fit(os.path.join(ir.FIT, r["file"]))[1]
+            run_min = run_minutes(recs)
+        cache[r["file"]] = dict(kind=kind, name=name, coach=c, walk_run=run_min)
     return dict(cache[r["file"]], r=r, mins=r["mins"])
 
 
@@ -563,9 +568,11 @@ def day_points(ss):
             z = zone_split(read_fit(os.path.join(ir.FIT, r["file"]))[1])
             if sum(z) and z[1] / sum(z) >= 0.5:
                 items["Easy Z2"] = 1
+        elif k == "walk" and x.get("walk_run"):   # jog minutes inside a walk (140+ spm) score like a run
+            cardio_min[0] += x["walk_run"]
         elif k == "yoga" and (x["mins"] >= 20 or (c and c["presses"] >= 48)):
             items["Yoga"] = 2
-    cardio = [x["name"] for x in ss if x["kind"] == "cardio"]
+    cardio = [x["name"] for x in ss if x["kind"] == "cardio"] + ["Walk/Run jog" for x in ss if x["kind"] == "walk" and x.get("walk_run")]
     if cardio:   # minutes points go on the first cardio session's name
         for n in cardio:
             items.pop(n, None)
@@ -615,7 +622,7 @@ def week_grid(rows, a, day, hist):
 def build(rows, day, hist):
     today, dropped = day_sessions(rows, day)
     a, b, target, label, week_target = week_window(day)
-    train = lambda ss: sum(x["mins"] for x in ss if x["kind"] != "walk")
+    train = lambda ss: sum(x["walk_run"] if x["kind"] == "walk" else x["mins"] for x in ss)   # jogs inside walks count
     week_min, d = 0, a
     while d <= day:
         week_min += train(day_sessions(rows, d)[0])
@@ -642,9 +649,10 @@ def build(rows, day, hist):
     s_exp = sum(ds.day_target(a + dt.timedelta(days=i), label) for i in range((day - a).days + 1))   # targets so far
     h = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Ironman nightly {day}</title><style>{CSS}</style></head><body><div class='wrap'>",
          f"<h1>Ironman nightly: {day:%a %b %d}</h1><div class='sub'>{days_left} days to IRONMAN 70.3 Oregon</div>"]
-    tiles = [(f"{pt_grade(pts).replace('<', '&lt;')} &middot; {pts} pts", f"training grade ({fmt_min(train(today))})"),
+    tiles = [(f"{ds.day_grade(sc['score'], d_tgt).replace('<', '&lt;')} &middot; {sc['score']}/{d_tgt}", "day grade (score vs target)"),
+             (f"{pt_grade(pts).replace('<', '&lt;')} &middot; {pts} pts", f"training grade ({fmt_min(train(today))})"),
              (f"{steps:,}" if steps is not None else "n/a", "steps today"),
-             (grade(steps, vest_min(today)).replace("<", "&lt;") if steps is not None else "n/a", "step grade (C = 10k)"),
+             (grade(steps, vest_min(today)).replace("<", "&lt;") if steps is not None else "n/a", "step grade (B = 10k)"),
              (f"{int(week_min // 60)}:{int(week_min % 60):02d} / {target // 60}:{target % 60:02d}", label + " (h:mm)")]
     h.append("<div class='tiles'>" + "".join(f"<div class='tile'><div class='v'>{v}</div><div class='l'>{l}</div></div>" for v, l in tiles) + "</div>")
     h.append(f"<div class='card' style='margin-top:12px'><b>{label}</b> <span class='sub'>{a:%a %b %d} - {b:%a %b %d} &middot; "
@@ -656,7 +664,7 @@ def build(rows, day, hist):
     h.append(f"<div class='card' style='margin-top:12px'><b>Training points: {pts}</b> ({pt_grade(pts).replace('<', '&lt;')}) &middot; "
              + (" + ".join(f"{k} {v}" for k, v in pts_items) or "none yet")
              + f"<div class='sub'>Grades: C 3, B 5, A 7, A+ 9, A+++ 11. "
-               "Gym lift 4, home strength 3, cardio 1 per 10 min (max 6) +1 bike 80+ rpm avg +1 run 160+ spm avg +1 half the time in Z2, yoga 2, bands A 1, bands B 1, run drills 1, knee night 1.</div></div>")
+               "Gym lift 4, home strength 3, cardio 1 per 10 min incl. jogs inside walks (max 6) +1 bike 80+ rpm avg +1 run 160+ spm avg +1 half the time in Z2, yoga 2, bands A 1, bands B 1, run drills 1, knee night 1.</div></div>")
     h.append("<h2>Today</h2>")
     summary, flags = [], []
     if not today:
@@ -684,7 +692,7 @@ def build(rows, day, hist):
         series = [(x["r"]["t"].strftime('%I:%M %p').lstrip('0') + " " + x["label"], x["recs"]) for x in moves]
         h.append(f"<div class='card'><h3>Walks &amp; runs &middot; {head}</h3>" + walk_chart(series)
                  + "<table><tr><th>Start</th><th>Type</th><th>Time</th><th>Running</th><th>mi</th><th>HR avg / max</th></tr>" + "".join(rows_t) + "</table>"
-                 + f"<div class='sub'>Walk/Run = a walk with {RUN_MIN}+ minutes at running cadence (140+ steps/min). Points and training minutes are unchanged: runs count as cardio, walks don't.</div></div>")
+                 + f"<div class='sub'>Walk/Run = a walk with {RUN_MIN}+ minutes at running cadence (140+ steps/min). Jog minutes inside a walk count as cardio points and training minutes; the walking part counts as steps only.</div></div>")
         summary.append(head.replace(" &middot; ", ", "))
 
     for x in today:
@@ -735,13 +743,13 @@ def build(rows, day, hist):
     vm = vest_min(today)
     sg = grade(steps, vm) if steps is not None else None
     msg = [f"`NIGHTLY` **Ironman nightly · {day:%a %b %d}** · {days_left} days to go",
-           f"**Day grade:** Steps **{sg.split(' ')[0] if sg else 'n/a'}** · Training **{pt_grade(pts)}**"]
+           f"**Day grade: {ds.day_grade(sc['score'], d_tgt)}** ({sc['score']}/{d_tgt}) · steps {sg.split(' ')[0] if sg else 'n/a'} · training {pt_grade(pts)}"]
     if steps is not None:
         base = grade(steps)
         nxt = next((t for t, g in sorted(TIERS) if steps < t), None)
         line = f"**Steps:** {steps:,} total"
         if steps < 10000:
-            line += f" · {10000 - steps:,} short of C (10k)"
+            line += (f" = {base}" if steps >= 7500 else "") + f" · {10000 - steps:,} short of B (10k)"
         else:
             line += f" = {base}" + (f", + {vm:.0f} min vest walk = **{sg.split(' ')[0]}**" if sg != base else "")
             if nxt:

@@ -1,34 +1,58 @@
 """Day score (user 12-24): one number per day that grows with everything done, workouts AND steps.
 
-    day score = training points (nightly_report.day_points, unchanged) + step points
-    step points = 1 per 2,500 steps up to 4 at 10k, +1 at 15k (max 5)
-    daily target = 10 Mon-Fri, 6 Sat-Sun (lighter weekends, user 12-24); 0 in a paused (sick) week
+    day score = training points (nightly_report.day_points) + step points
+    step points = 1 per 2,500 steps up to 4 at 10k, then +1 per 5k up to 30k (max 8)   (rebalance 12-24)
+    daily target = 10 Mon-Fri, 6 Sat-Sun; 8 / 5 in easy weeks (max tests, dead weeks); 0 in a paused (sick) week
     week target = the sum of the daily targets; stretch = +25%
+    day grade = day score vs its target: C 70%, B 85%, A 100%, A+ 120%, A++ 140%, A+++ 160%
 
-The old week training-points target (WEEKS) still drives the training-minutes bar; it is no longer the headline.
-Backup of the version before this: git tag pre-day-score-2026-12-24.
+Step grade (rebalance 12-24, user: 10k should be a solid B, big days highly rewarded):
+    C 7.5k, B 10k, A 15k, A+ 20k, A++ 25k, A+++ 30k. Same tiers in the watch's Steps.mc and the widget.
+
+Backups: git tag pre-rebalance-2026-12-24 (before this), pre-day-score-2026-12-24 (before the day score).
 """
 import datetime as dt
 
-STEP_PER_PT, STEP_CAP, BONUS_AT = 2500, 4, 15000
+STEP_TIERS = [(30000, "A+++"), (25000, "A++"), (20000, "A+"), (15000, "A"), (10000, "B"), (7500, "C")]
+STEP_PER_PT, STEP_CAP, BONUS_EVERY, BONUS_MAX = 2500, 4, 5000, 30000
 WEEKDAY_TARGET, WEEKEND_TARGET, STRETCH = 10, 6, 1.25
+EASY_WEEKDAY, EASY_WEEKEND = 8, 5          # plan weeks whose label says max tests / dead / easy
+GRADE_RATIOS = [(1.6, "A+++"), (1.4, "A++"), (1.2, "A+"), (1.0, "A"), (0.85, "B"), (0.7, "C")]
 
 
 def step_pts(steps):
     if not steps:
         return 0
-    return min(STEP_CAP, int(steps // STEP_PER_PT)) + (1 if steps >= BONUS_AT else 0)
+    base = min(STEP_CAP, int(steps // STEP_PER_PT))
+    bonus = int((min(steps, BONUS_MAX) - 10000) // BONUS_EVERY) if steps >= 10000 + BONUS_EVERY else 0
+    return base + bonus
+
+
+def easy_week(label):
+    lb = label.lower()
+    return any(k in lb for k in ("max test", "dead week", "easy"))
 
 
 def day_target(day, label=""):
     if label.lower().startswith("sick"):
         return 0
-    return WEEKEND_TARGET if day.weekday() >= 5 else WEEKDAY_TARGET
+    wkend = day.weekday() >= 5
+    if easy_week(label):
+        return EASY_WEEKEND if wkend else EASY_WEEKDAY
+    return WEEKEND_TARGET if wkend else WEEKDAY_TARGET
 
 
 def week_target(a, b, label=""):
     n = sum(day_target(a + dt.timedelta(days=i), label) for i in range((b - a).days + 1))
     return n, round(n * STRETCH)
+
+
+def ratio_grade(ratio):
+    return next((g for t, g in GRADE_RATIOS if ratio >= t), "<C")
+
+
+def day_grade(score_, target):
+    return ratio_grade(score_ / target) if target else "-"
 
 
 def score(train_pts, steps):

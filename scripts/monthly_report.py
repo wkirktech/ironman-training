@@ -165,7 +165,8 @@ def build(day, rows=None, hist=None):
     steps = [hist[d] for d in span if hist.get(d) is not None]
     g = nr.pt_grade  # noqa
     ratio = tot_pts / exp_pts if exp_pts else 0
-    mgrade = next((gr for t, gr in ((1.4, "A+++"), (1.2, "A+"), (1.0, "A"), (0.85, "B"), (0.7, "C")) if ratio >= t), "<C")
+    import day_score as ds
+    mgrade = ds.ratio_grade(ratio)
 
     css = nr.CSS + """.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hit{color:#008a17;font-weight:600}
 .miss{color:#d03b3b;font-weight:600}.muted{color:#8a92a3}"""

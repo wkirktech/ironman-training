@@ -26,10 +26,9 @@ HABITS = [("Strength", lambda ss, p, st: any(x["kind"] == "strength" for x in ss
 
 
 def week_grade(ratio):
-    for t, g in ((1.4, "A+++"), (1.2, "A+"), (1.0, "A"), (0.85, "B"), (0.7, "C")):
-        if ratio >= t:
-            return g
-    return "<C"
+    """Same scale as the day grade (day_score.GRADE_RATIOS): C 70% ... A 100% ... A++ 140%, A+++ 160%."""
+    import day_score as ds
+    return ds.ratio_grade(ratio)
 
 
 def days_of(a, b):
@@ -93,25 +92,25 @@ def build(day, rows=None, hist=None):
     wk, prev = week_data(rows, hist, a, b), week_data(rows, hist, pa, pb)
     ndays = len(wk)
     pts = sum(x["total"] for x in wk)
-    train = lambda w: sum(s["mins"] for x in w for s in x["ss"] if s["kind"] != "walk")
+    train = lambda w: sum(s.get("walk_run", 0) if s["kind"] == "walk" else s["mins"] for x in w for s in x["ss"])   # jogs inside walks count
     tm = train(wk)
     steps = [x["steps"] for x in wk if x["steps"] is not None]
     avg_steps = sum(steps) / len(steps) if steps else 0
     best = max(wk, key=lambda x: x["total"])
-    g = week_grade(pts / tpts if tpts else 0)
     # day score (user 12-24, day_score.py): training points + step points vs a daily target, 10 weekdays / 6 weekends
     import day_score as ds
     for x in wk:
         x["sc"], x["tgt"] = ds.score(x["total"], x["steps"]), ds.day_target(x["d"], label)
     s_tot, (s_tgt, s_str) = sum(x["sc"]["score"] for x in wk), ds.week_target(a, b, label)
     s_hit = sum(1 for x in wk if x["tgt"] and x["sc"]["score"] >= x["tgt"])
+    g = week_grade(s_tot / s_tgt if s_tgt else 0)   # rebalance 12-24: the week grade comes from the day score
 
     css = nr.CSS + """.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ok{background:#e3f6ee;color:#0a7a52;text-align:center;font-weight:600}
 .no{background:#fafbfc;text-align:center;color:#c9ced8}.hit{color:#008a17;font-weight:600}.miss{color:#d03b3b;font-weight:600}"""
     h = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Weekly {a}</title><style>{css}</style></head><body><div class='wrap'>",
          f"<h1>Week: {a:%b %d} - {b:%b %d}</h1><div class='sub'>{label} &middot; {(ir.RACE - b).days} days to IRONMAN 70.3 Oregon</div>"]
     tiles = [(f"{s_tot} / {s_tgt}", f"day score &middot; {s_hit}/{ndays} days hit &middot; stretch {s_str}"),
-             (f"{g.replace('<', '&lt;')}", f"week grade ({pts} / {tpts} pts)"),
+             (f"{g.replace('<', '&lt;')}", f"week grade (day score; training {pts} / {tpts} pts)"),
              (f"{nr.fmt_min(tm)}", f"training (target {nr.fmt_min(tmin)})"),
              (f"{avg_steps:,.0f}", f"avg steps &middot; {sum(s >= 10000 for s in steps)}/{ndays} days 10k+"),
              (f"{best['d']:%a}", f"best day ({best['total']} pts)")]
@@ -128,7 +127,7 @@ def build(day, rows=None, hist=None):
     h.append("<div class='grid2' style='margin-top:12px'>"
              f"<div class='card'><h3>Training points per day</h3><div class='sub'>green = C or better (3+), dashed = 3</div>"
              + bars([x["total"] for x in wk], labels, max(11, max(x["total"] for x in wk)), 3, pcol) + "</div>"
-             f"<div class='card'><h3>Steps per day</h3><div class='sub'>dashed = 10k (grade C)</div>"
+             f"<div class='card'><h3>Steps per day</h3><div class='sub'>dashed = 10k (grade B)</div>"
              + bars([x["steps"] or 0 for x in wk], labels, max(15000, max(steps or [0])), 10000,
                     [GREEN if (x["steps"] or 0) >= 10000 else ORANGE for x in wk], lambda v: f"{v / 1000:.1f}k") + "</div></div>")
 
@@ -242,7 +241,7 @@ def build(day, rows=None, hist=None):
 
     msg = [f"`WEEKLY` **Ironman weekly · {a:%b %d} - {b:%b %d}** · {label}",
            f"**Day score:** {s_tot}/{s_tgt}" + (" · stretch hit" if s_tot >= s_str else " · hit" if s_tot >= s_tgt else " · missed") + f" · {s_hit}/{ndays} days hit",
-           f"**Week grade {g}**: {pts}/{tpts} pts ({'hit' if pts >= tpts else 'missed'}) · training {nr.fmt_min(tm)}/{nr.fmt_min(tmin)}",
+           f"**Week grade {g}**: day score {s_tot}/{s_tgt} · training {pts}/{tpts} pts · {nr.fmt_min(tm)}/{nr.fmt_min(tmin)}",
            f"**Steps:** avg {avg_steps:,.0f} · {sum(s >= 10000 for s in steps)}/{ndays} days 10k+ · best day {best['d']:%a} ({best['total']} pts)"]
     if prs or ups:
         msg.append("**Strength:** " + ("new bests: " + ", ".join(prs) + " · " if prs else "") + (f"moved up: {', '.join(ups)}" if ups else ""))
