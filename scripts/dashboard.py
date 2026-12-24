@@ -843,7 +843,7 @@ h1{{font-size:18px;margin:0;color:#39ff6a;letter-spacing:.06em}}.sub{{color:#9c9
 <div class="bar"><i style="width:{frac * 100:.0f}%"></i></div><svg width="300" height="90">{bars}</svg></div>
 <div class="g">{tile("Training", f'{w["min"]} / {w["min_target"]} min', f'<span style="color:{mc}">{m}</span>')}
 {tile("Streak", f'{s["streak"]} days', "in a row with points")}
-{tile("Avg steps 7 d", f'{s["steps7"]:,}' if s["steps7"] else "–", f'{s["steps7_hit"]}/7 at 10k')}
+{tile("Avg steps / day (7 d)", f'{s["steps7"]:,}' if s["steps7"] else "–", f'{s["steps7_hit"]}/7 at 10k')}
 {tile("Zone 2", f'{w["z2"]} min', "this week")}
 {tile("Grip / Bands", f'{w["grip"]}/3 · {w["bands"]}/3', "sessions this week")}
 {tile("Grip high", grip, g["date"][5:] if g else "")}</div></div></body></html>"""

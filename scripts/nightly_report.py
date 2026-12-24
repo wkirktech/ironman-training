@@ -419,10 +419,11 @@ def week_window(day):
     return mon, mon + dt.timedelta(days=6), FOUNDATION_MIN, "Foundation week", FOUNDATION_PTS
 
 
-def pace(actual, target, a, b, day):
-    """('on track' | 'ahead' | 'behind', text) against a straight line from week start to week end (end of day)."""
+def pace(actual, target, a, b, day, exp=None):
+    """('on track' | 'ahead' | 'behind', text) against a straight line from week start to week end (end of day),
+    or against exp when given (the day score: the sum of the daily targets so far, weekends lighter, like the widget)."""
     frac = ((day - a).days + 1) / ((b - a).days + 1)
-    exp = target * frac
+    exp = target * frac if exp is None else exp
     if actual >= target:
         return "done", "target hit"
     if actual >= exp:
@@ -430,11 +431,11 @@ def pace(actual, target, a, b, day):
     return "behind", f"{exp - actual:.0f} behind pace ({actual:.0f} vs {exp:.0f} expected by today)"
 
 
-def pace_bar(label, actual, target, a, b, day, unit=""):
+def pace_bar(label, actual, target, a, b, day, unit="", exp=None):
     """A progress bar with a tick where you should be by today, and the status in words."""
-    st, txt = pace(actual, target, a, b, day)
+    st, txt = pace(actual, target, a, b, day, exp)
     col = {"done": "#008a17", "ahead": "#008a17", "on track": "#1baf7a", "behind": "#eb6834"}[st]
-    frac = ((day - a).days + 1) / ((b - a).days + 1)
+    frac = ((day - a).days + 1) / ((b - a).days + 1) if exp is None else (exp / target if target else 0)
     return (f"<div style='margin-top:8px'><b>{label}</b> {actual:.0f}{unit} / {target:.0f}{unit} &middot; "
             f"<span style='color:{col};font-weight:600'>{st}</span> <span class='sub'>({txt})</span>"
             f"<div class='bar' style='position:relative;margin-top:4px'><div style='width:{min(1, actual / target) * 100 if target else 0:.0f}%;background:{col}'></div>"
@@ -638,6 +639,7 @@ def build(rows, day, hist):
         wk_hit += 1 if ds.day_target(d, label) and x >= ds.day_target(d, label) else 0
         d += dt.timedelta(days=1)
     s_tgt, s_str = ds.week_target(a, b, label)
+    s_exp = sum(ds.day_target(a + dt.timedelta(days=i), label) for i in range((day - a).days + 1))   # targets so far
     h = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Ironman nightly {day}</title><style>{CSS}</style></head><body><div class='wrap'>",
          f"<h1>Ironman nightly: {day:%a %b %d}</h1><div class='sub'>{days_left} days to IRONMAN 70.3 Oregon</div>"]
     tiles = [(f"{pt_grade(pts).replace('<', '&lt;')} &middot; {pts} pts", f"training grade ({fmt_min(train(today))})"),
@@ -647,7 +649,7 @@ def build(rows, day, hist):
     h.append("<div class='tiles'>" + "".join(f"<div class='tile'><div class='v'>{v}</div><div class='l'>{l}</div></div>" for v, l in tiles) + "</div>")
     h.append(f"<div class='card' style='margin-top:12px'><b>{label}</b> <span class='sub'>{a:%a %b %d} - {b:%a %b %d} &middot; "
              f"the black tick is where you should be by tonight</span>"
-             + pace_bar("Day score", wk_sc, s_tgt, a, b, day) + f"<div class='sub'>{wk_hit} of {(day - a).days + 1} days hit &middot; stretch {s_str}</div>"
+             + pace_bar("Day score", wk_sc, s_tgt, a, b, day, exp=s_exp) + f"<div class='sub'>{wk_hit} of {(day - a).days + 1} days hit &middot; stretch {s_str}</div>"
              + pace_bar("Training points", week_pts, week_target, a, b, day)
              + pace_bar("Training", week_min, target, a, b, day, " min") + "</div>")
 
@@ -747,7 +749,7 @@ def build(rows, day, hist):
         msg.append(line)
     msg.append(f"**Day score:** {sc['score']}/{d_tgt} = {sc['tp']} training + {sc['sp']} steps" + (" · day hit" if d_tgt and sc['score'] >= d_tgt else ""))
     msg.append(f"**Training:** {pts} pts = " + (" · ".join(f"{k} {v}" for k, v in pts_items) or "none"))
-    msg.append(f"**Week score:** {wk_sc} / {s_tgt} ({pace(wk_sc, s_tgt, a, b, day)[0]}) · {wk_hit} of {(day - a).days + 1} days hit · stretch {s_str}")
+    msg.append(f"**Week score:** {wk_sc} / {s_tgt} ({pace(wk_sc, s_tgt, a, b, day, s_exp)[0]}) · {wk_hit} of {(day - a).days + 1} days hit · stretch {s_str}")
     msg.append(f"**{label}:** {week_pts} / {week_target} pts ({pace(week_pts, week_target, a, b, day)[0]}) · "
                f"{fmt_min(week_min)} of {fmt_min(target)} training ({pace(week_min, target, a, b, day)[0]})")
 

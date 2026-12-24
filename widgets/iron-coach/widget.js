@@ -59,7 +59,7 @@ function metrics(ctx) {
   const d = ctx.state.d, w = weekOf(ctx);
   if (!w) return [];
   const g = ok(d.grip) && d.grip.right != null ? `${d.grip.right}/${d.grip.left}` : "–";   // latest grip test, right/left lb
-  return [["Streak", `${d.streak} day${d.streak === 1 ? "" : "s"}`], ["Steps", d.steps7 == null ? "–" : Math.round(d.steps7).toLocaleString("en-US")], ["Race", `${d.race_days} d`], ["Grip R/L", g]];
+  return [["Streak", `${d.streak} day${d.streak === 1 ? "" : "s"}`], [ctx.width - 2 * edge(ctx) >= 330 * Math.min(ctx.fontScale, 1.3) ? "Avg 7d" : "Avg steps 7d", d.steps7 == null ? "–" : Math.round(d.steps7).toLocaleString("en-US")], ["Race", `${d.race_days} d`], ["Grip R/L", g]];
 }
 const grid = (items, cols, m, gap = 8) => Column(m, { verticalArrangement: Arrangement.spacedBy(gap) },
   ...Array.from({ length: Math.ceil(items.length / cols) }, (_, r) => Row(M.fillMaxWidth().weight(1), { horizontalArrangement: Arrangement.spacedBy(gap) },
