@@ -879,14 +879,21 @@ def main():
     # runs at 23:59; if the PC slept and it fires after midnight, still report the day that just ended
     default_day = (now - dt.timedelta(days=1)).date() if now.hour < 5 else now.date()
     day = dt.date.fromisoformat(args[args.index("--date") + 1]) if "--date" in args else default_day
+    sync_status = ""
     if "--no-pull" not in args:
         import garmin_sync   # phone -> Garmin Connect -> here; no cable needed
-        print(garmin_sync.sync())
+        sync_status = garmin_sync.sync()
+        print(sync_status)
         ir.pull()            # cable fallback (and all-day step files) when the watch is plugged in
         pull_monitor()
     rows = ir.load()
     hist = steps_history()
     html, msg = build(rows, day, hist)
+    try:
+        import day_sync   # no silent failures (user 12-24): a broken sync or a stopped day sync shows in the post
+        msg += day_sync.health_note(sync_status) if "--no-pull" not in args else ""
+    except Exception as e:
+        msg += f"\n⚠️ sync health check failed ({type(e).__name__})"
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"nightly_{day:%Y-%m-%d}.html")
     open(path, "w", encoding="utf-8").write(html)
