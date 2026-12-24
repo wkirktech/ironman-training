@@ -324,6 +324,68 @@ def _short(t, n=32):
     return t.split(" (")[0] if "(" in t and ")" not in t.split("(")[-1] else t
 
 
+def _events(a, b):
+    """Every calendar event from a to b (dates, end excluded): [(iso date, 'HH:MM' or '', title, kind or None)]."""
+    import re
+    raw = _plan_ics()
+    if not raw:
+        return []
+    import icalendar, recurring_ical_events
+    out = []
+    for e in recurring_ical_events.of(icalendar.Calendar.from_ical(raw)).between(a, b):
+        if str(e.get("STATUS", "")).upper() == "CANCELLED":
+            continue
+        title = str(e.get("SUMMARY", "")).strip()
+        kind = next((k for k, pat, c in PLAN_KINDS if re.search(pat, title.lower())), None)
+        st = e["DTSTART"].dt
+        if isinstance(st, dt.datetime):
+            st = st.astimezone() if st.tzinfo else st
+            d, at = st.date(), st.strftime("%H:%M")
+        else:
+            d, at = st, ""
+        if a <= d < b:
+            out.append((d.isoformat(), at, re.sub(r"^[^\w(]+", "", title).strip() or title, kind))
+    return sorted(out, key=lambda x: (x[0], x[1]))
+
+
+def month_json(m=None):
+    """The Month widget (user 12-23): one month of training + the personal calendar, for /ironman/month.json?m=YYYY-MM.
+    Per day: points, what was done (watch sessions, walks out), planned workouts (time, done) and other events."""
+    data = load()
+    rows, sessions, _, _ = data
+    s = summary(data)
+    today = TODAY()
+    try:
+        first = dt.date.fromisoformat((m or "") + "-01")
+    except ValueError:
+        first = today.replace(day=1)
+    nxt = (first + dt.timedelta(days=32)).replace(day=1)
+    by = {r["d"]: r for r in rows}
+    try:
+        plan, ev = planned(sessions, rows), _events(first, nxt)
+    except Exception as e:   # the calendar is extra: the training marks still go out
+        print("month: calendar failed:", e, file=sys.stderr)
+        plan, ev = {}, []
+    done = {}
+    for x in sessions:
+        if first.isoformat() <= x["date"] < nxt.isoformat() and x["cat"] != "walk":
+            done.setdefault(x["date"], []).append((x["workout"] or x["type"]).strip()[:40])
+    other = {}
+    for d, at, t, kind in ev:
+        if kind is None or kind == "skip":   # workouts come from the plan, with their done mark
+            other.setdefault(d, []).append(dict(t=t[:60], at=at))
+    days, d = [], first
+    while d < nxt:
+        k = d.isoformat()
+        pts, ss, pl, oo = by.get(k, {}).get("pts", 0), done.get(k, [])[:6], plan.get(k, [])[:6], other.get(k, [])[:6]
+        if pts or ss or pl or oo:
+            days.append(dict(d=k, pts=pts, s=ss, p=[dict(t=x["t"][:60], at=x["at"], ok=x["done"]) for x in pl], e=oo))
+        d += dt.timedelta(days=1)
+    trained = sum(1 for x in days if x["pts"] or x["s"])
+    return dict(month=first.isoformat()[:7], start=first.isoformat(), days=(nxt - first).days, today=today.isoformat(),
+                trained=trained, streak=s["streak"], pts=s["week"]["pts"], pts_target=s["week"]["pts_target"], items=days)
+
+
 def month_days(today, by, sessions, rows):
     """This month for the phone widget's calendar (user 12-23): per day with anything on it, the points, what was
     done (watch sessions, walks left out) and what Google Calendar planned (title, time, done)."""
