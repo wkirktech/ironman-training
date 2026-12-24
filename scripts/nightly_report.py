@@ -64,7 +64,7 @@ AUX = [(["KB Top Press", "2-Arm KB Swings", "SA Anti-Rotation", "Face Pulls"], {
 BONUS = ["Hip Thrust", "Leg Extension", "Leg Curl", "Hip Abductor", "Hip Adductor", "Dips", "Rope Dips", "Pull-ups",
          "Weighted Pull-ups", "Ab Slider", "Back Extension", "Weighted Back Ext", "Side Leg Raise",
          "SL Deadlift", "Pistol Squat", "BOSU Pistol Squat"]
-# Bonus app (session_mode 20, user 12-23). set_kind 20 = a set, exercise = index (mirror of Moves.ALL, only ever
+# Forge app (was "Bonus"; session_mode 20, user 12-23). set_kind 20 = a set, exercise = index (mirror of Moves.ALL, only ever
 # appended to; section 3 = grip). set_kind 21 = grip test squeeze: exercise 0 right / 1 left, set_weight = lb.
 BX = [("Slant-Board Squat", 0), ("Hip Thrust", 0), ("SL Deadlift", 0), ("Leg Extension", 0), ("Leg Curl", 0),
       ("Hip Abductor", 0), ("Hip Adductor", 0), ("Pistol Squat", 0), ("BOSU Pistol Squat", 0), ("Side Leg Raise", 0),
@@ -305,7 +305,7 @@ def coach_name(c):
         kinds = {s["set_kind"] for s in c["sets"]}
         grip = 21 in kinds or any(s["set_kind"] == 20 and s["exercise"] < len(BX) and BX[s["exercise"]][1] == 3 for s in c["sets"])
         other = any(s["set_kind"] == 20 and (s["exercise"] >= len(BX) or BX[s["exercise"]][1] != 3) for s in c["sets"])
-        return " + ".join((["Bonus"] if other else []) + (["Grip"] if grip else [])) or "Bonus"
+        return " + ".join((["Forge"] if other else []) + (["Grip"] if grip else [])) or "Forge"
     if m in (7, 8):
         return "Maintenance: " + HOME[m][0]
     if m in HOME:
@@ -344,7 +344,7 @@ def set_groups(c):
         elif k == 20:
             e = s["exercise"]
             nm, sec = BX[e] if e < len(BX) else (f"move {e + 1}", 0)
-            name = ("Grip: " if sec == 3 else "Bonus: ") + nm
+            name = ("Grip: " if sec == 3 else "Forge: ") + nm
         elif k == 21:
             name = "Grip test " + ("L" if s["exercise"] else "R")
         elif k == 14:
@@ -536,7 +536,7 @@ def day_points(ss):
             _, groups = set_groups(c)
             for nm, ss_ in groups.items():
                 part, _, move = nm.partition(": ")
-                if part in ("Bonus", "Grip") and len(ss_) >= BX_FULL.get(move, 3):
+                if part in ("Forge", "Grip") and len(ss_) >= BX_FULL.get(move, 3):
                     items[part] = 1
         elif k == "strength" and c and c["session_mode"] in (2, 3, 4, 10):
             if len(lines) >= 0.8 * len(HOME[c["session_mode"]][1]):
