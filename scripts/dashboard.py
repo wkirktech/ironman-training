@@ -93,8 +93,8 @@ PLAN_TTL = 30 * 60
 PLAN_BACK, PLAN_AHEAD = 70, 120   # days of plan the page carries
 # kind -> (calendar summary pattern, dashboard category). First match wins, so lift comes before grip
 # ("Forge upper + grip + yoga" is a lift day) and reminders are skipped before anything else.
-PLAN_KINDS = [("skip", r"max test week|review|reminder|plan block", None),
-              ("knee", r"knee", "mobility"), ("bands", r"bands", "mobility"),
+PLAN_KINDS = [("skip", r"max test week|review|reminder|plan block|birthday|🎂", None),
+              ("bands", r"bands", "mobility"), ("knee", r"knee", "mobility"),
               ("lift", r"🏋|\bd[1-4]\b|forge|home [ab]|max test|squat|bench|deadlift|press|lift", "strength"),
               ("grip", r"grip", "strength"), ("swim", r"swim|🏊", "cardio"), ("bike", r"bike|🚴", "cardio"),
               ("run", r"\brun\b|🏃", "cardio"), ("yoga", r"yoga|🧘", "mobility")]
