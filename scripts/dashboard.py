@@ -99,6 +99,9 @@ PLAN_KINDS = [("skip", r"max test week|review|reminder|plan block|birthday|🎂"
               ("grip", r"grip", "strength"), ("swim", r"swim|🏊", "cardio"), ("bike", r"bike|🚴", "cardio"),
               ("run", r"\brun\b|🏃", "cardio"), ("yoga", r"yoga|🧘", "mobility")]
 # a planned item counts as done when the day's workouts (watch sessions + nightly scored items) match
+# a planned lift names its lift (D1-D4 or the lift's name): only a session of THAT lift counts (12-24: a Forge
+# session ticked "D3 Deadlift MAX TEST"). Bench before press: "bench press" is D2.
+LIFT_IDS = [r"\bd1\b|squat", r"\bd2\b|bench", r"\bd3\b|deadlift|\bdl\b", r"\bd4\b|press"]
 PLAN_DONE = {"knee": r"knee night", "bands": r"bands", "grip": r"grip", "swim": r"swim", "bike": r"bike",
              "run": r"\brun", "yoga": r"yoga"}
 
@@ -142,10 +145,32 @@ def planned(sessions, days):
     today = TODAY()
     cal = icalendar.Calendar.from_ical(raw)
     evs = recurring_ical_events.of(cal).between(today - dt.timedelta(days=PLAN_BACK), today + dt.timedelta(days=PLAN_AHEAD))
-    text = {}   # date -> lowercase text of what was done that day
-    for s in sessions:   # any strength session but the grip one fills a planned lift slot
+    text, lifted = {}, {}   # date -> lowercase text of what was done; date -> names of strength sessions (not grip)
+    for s in sessions:
         w = s["workout"] or ""
-        text.setdefault(s["date"], []).append(w + (" __lift__" if s["cat"] == "strength" and w.strip().lower() != "grip" else ""))
+        text.setdefault(s["date"], []).append(w)
+        if s["cat"] == "strength" and w.strip().lower() != "grip":
+            lifted.setdefault(s["date"], []).append(w.lower())
+    maxed = {}   # date -> workouts with a max test logged by the watch (not the self-reported working maxes)
+    lp = os.path.join(EXPORT, "lifts.csv")
+    if os.path.exists(lp):
+        for r in csv.DictReader(open(lp, encoding="utf-8")):
+            if r.get("kind") == "max test" and r.get("source") != "self-reported":
+                maxed.setdefault(r["date"], []).append(f'{r.get("workout", "")} {r.get("exercise", "")}'.lower())
+
+    def lift_done(low, k):
+        """A planned lift is done only by a session of the same lift; a max test also needs the watch's max-test set."""
+        ids = next((p for p in LIFT_IDS if re.search(p, low)), None)
+        names = lifted.get(k, [])
+        if ids:   # a light or home lift day can be done as a Home A/B session; a max test never
+            ok = any(re.search(ids, n) for n in names) or (("light" in low or "home" in low) and any(re.search(r"home [ab]", n) for n in names))
+            return ok and (any(re.search(ids, n) for n in maxed.get(k, [])) if "max test" in low else True)
+        if "forge" in low:
+            return any("forge" in n for n in names)
+        m = re.search(r"home ([ab])", low)
+        if m:
+            return any(f"home {m.group(1)}" in n for n in names)
+        return bool(names)
     for r in days:
         text.setdefault(r["d"], []).extend([r["wk"]] + list(r["it"]))
     out = {}
@@ -165,7 +190,7 @@ def planned(sessions, days):
             d, at = st, ""
         k = d.isoformat()
         did = " | ".join(text.get(k, [])).lower()
-        done = "__lift__" in did if kind[0] == "lift" else bool(re.search(PLAN_DONE[kind[0]], did))
+        done = lift_done(low, k) if kind[0] == "lift" else bool(re.search(PLAN_DONE[kind[0]], did))
         t = re.sub(r"^[^\w(]+", "", title).strip() or title   # drop the leading emoji
         out.setdefault(k, []).append(dict(t=t, k=kind[0], cat=kind[1], at=at, done=done))
     for v in out.values():
