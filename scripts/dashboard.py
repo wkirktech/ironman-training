@@ -101,11 +101,9 @@ def load():
             if n >= 1 and w > tested.get(key, (0,))[0]:
                 tested[key] = (round(w), f"{w:g} x {n:g}")
             continue
-        if r["kind"] not in ("work", "pyramid", "power") or n > 10:
-            continue
+        if r["kind"] not in ("work", "pyramid", "power") or n > 10 or r["source"].startswith("sheet"):
+            continue   # the old Google Sheet may hold someone else's numbers (user 12-23): left out
         v = w * 36 / (37 - n) if n > 1 else w   # Brzycki: the more cautious of the common formulas
-        if r["source"].startswith("sheet"):
-            old[lift] = max(old.get(lift, 0), round(v))
         if v > est.get(key, (0,))[0]:
             est[key] = (round(v), f"{w:g} x {n:g}")
     grip = [dict(date=r["date"], right=int(r["right"]), left=int(r["left"])) for r in
@@ -136,7 +134,7 @@ def load():
                          g=r.get("training_grade", ""), tm=_num(r.get("training_min")) or 0, wm=_num(r.get("walk_min")) or 0,
                          rpm=_num(r.get("bike_rpm")), spm=_num(r.get("run_spm")), it=_items(r.get("scored")), wk=r.get("workouts", ""),
                          load=ld, ctl=round(ctl, 1), atl=round(atl, 1), form=round(form, 1),
-                         rhr=_num(rc.get("rhr")), vo2=_num(rc.get("vo2max")), sleep=_num(rc.get("sleep_h"))))
+                         rhr=_num(rc.get("rhr")) if d < today else None, rhr_today=_num(rc.get("rhr")) if d == today else None, vo2=_num(rc.get("vo2max")), sleep=_num(rc.get("sleep_h"))))
         d += dt.timedelta(days=1)
     lo = (today - dt.timedelta(days=EST_DAYS)).isoformat()
     lifts = {}
@@ -278,7 +276,7 @@ th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.
 </div>
 <div class="grid2">
 <div class="card"><h2>Hours by sport, by week</h2><p class="sub">Swim · bike · run · strength · mobility (walks left out)</p><div class="legend" id="lsport"></div><div class="chart" id="csport"></div></div>
-<div class="card"><h2>Resting heart rate</h2><p class="sub">Beats per minute, from the watch overnight · lower is fitter; a jump of 5+ often means tired or getting sick</p><div class="chart" id="crhr"></div></div>
+<div class="card"><h2>Resting heart rate</h2><p class="sub">Beats per minute, the watch's daily low (mostly while asleep) · today is left out until tonight's sleep · watch the 7-day average, not one day</p><div class="chart" id="crhr"></div></div>
 </div>
 <div class="card" style="margin-bottom:12px"><h2>Strength trend</h2><p class="sub">Estimated 1-rep max per session (Brzycki, from the best work set), last 12 months · ◆ = tested max from the watch · hover a point</p><div class="panels" id="pstr"></div></div>
 <div class="grid2">
@@ -290,7 +288,7 @@ th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.
 <div class="card"><h2>Run cadence</h2><p class="sub">Steps per minute on runs the watch saved as a run (outdoor or treadmill) · 170+ = shorter, softer strides</p><div class="chart" id="cspm"></div></div>
 </div>
 <div class="card"><h2>Sessions <small id="nses" style="color:var(--mute);font-weight:400"></small></h2><p class="sub">Newest first</p><div class="tbox"><table id="ses"></table></div></div>
-<details class="foot"><summary>How the numbers are worked out</summary><p>Points and grades are the nightly report's. Pace compares the week so far with a straight line to the target. Zone 2 = HR 113-132; the weekly Zone 2 target is half the week's training-minute target. Load per session = minutes in each zone × the zone number (Edwards); fitness and fatigue are 42- and 7-day weighted averages of daily load, form is yesterday's fitness minus fatigue (below −10 = building, above +5 = fresh). 1-rep max: a tested max from the watch wins; otherwise the best Brzycki estimate (weight × 36 ÷ (37 − reps), sets of 10 or fewer) from the last 6 weeks. Old Google Sheet bests are only a note.</p></details>
+<details class="foot"><summary>How the numbers are worked out</summary><p>Points and grades are the nightly report's. Pace compares the week so far with a straight line to the target. Zone 2 = HR 113-132; the weekly Zone 2 target is half the week's training-minute target. Load per session = minutes in each zone × the zone number (Edwards); fitness and fatigue are 42- and 7-day weighted averages of daily load, form is yesterday's fitness minus fatigue (below −10 = building, above +5 = fresh). 1-rep max: a tested max from the watch wins; otherwise the best Brzycki estimate (weight × 36 ÷ (37 − reps), sets of 10 or fewer) from the last 6 weeks. The old Google Sheet is left out: it may hold someone else's numbers.</p></details>
 <p class="foot" id="gen"></p></div>
 <script>
 const D = __DATA__, S = __SUMMARY__, GEN = "__GEN__";
@@ -468,7 +466,7 @@ function render() {
   const slo = lo > "2000" && lo > addDays(S.today, -365) ? addDays(S.today, -365) : lo, todo = [];
   $("#pstr").innerHTML = ""; Object.keys(LIFTC).forEach(k => { const x = D.lifts[k], est = x.est.filter(p => p.d >= slo), tst = x.tested.filter(p => p.d >= slo);
     const p = document.createElement("div"); p.className = "panel"; const top = x.test || x.recent;
-    p.innerHTML = `<div class="pk"><span style="color:var(--fg);font-size:14px"><span class="tag" style="background:${LIFTC[k]}"></span>${k}</span><b>${top ? (x.test ? "" : "~") + top.v : "–"}<span> lb</span></b></div><div class="mute" style="font-size:12px">${x.test ? "tested " + md(x.test.d) : x.recent ? "estimate, last 6 weeks" : "no recent sets"}${x.old ? ` · old sheet best ~${x.old}` : ""}</div><div class="chart" style="min-height:150px"></div>`;
+    p.innerHTML = `<div class="pk"><span style="color:var(--fg);font-size:14px"><span class="tag" style="background:${LIFTC[k]}"></span>${k}</span><b>${top ? (x.test ? "" : "~") + top.v : "–"}<span> lb</span></b></div><div class="mute" style="font-size:12px">${x.test ? "tested " + md(x.test.d) : x.recent ? "estimate, last 6 weeks" : "no recent sets"}</div><div class="chart" style="min-height:150px"></div>`;
     $("#pstr").appendChild(p);
     todo.push(() => lines(p.querySelector(".chart"), [{name: "Estimate", color: LIFTC[k], pts: est.map(e => ({d: e.d, v: e.v, info: e.set}))}, {name: "Tested", color: "#efefef", diamond: true, dotsOnly: true, pts: tst.map(e => ({d: e.d, v: e.v, info: e.set}))}],
       {aria: k + " 1-rep max", H: 150, empty: "No sets in the last 12 months."})); });
