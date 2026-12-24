@@ -628,6 +628,16 @@ def build(rows, day, hist):
         week_pts += sum(v for k, v in day_points(day_sessions(rows, d)[0]))
         d += dt.timedelta(days=1)
 
+    # day score (user 12-24, day_score.py): training points + step points vs a daily target
+    import day_score as ds
+    sc, d_tgt = ds.score(pts, steps), ds.day_target(day, label)
+    wk_sc, wk_hit, d = 0, 0, a
+    while d <= day:
+        x = ds.score(sum(v for k, v in day_points(day_sessions(rows, d)[0])), hist.get(d))["score"]
+        wk_sc += x
+        wk_hit += 1 if ds.day_target(d, label) and x >= ds.day_target(d, label) else 0
+        d += dt.timedelta(days=1)
+    s_tgt, s_str = ds.week_target(a, b, label)
     h = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Ironman nightly {day}</title><style>{CSS}</style></head><body><div class='wrap'>",
          f"<h1>Ironman nightly: {day:%a %b %d}</h1><div class='sub'>{days_left} days to IRONMAN 70.3 Oregon</div>"]
     tiles = [(f"{pt_grade(pts).replace('<', '&lt;')} &middot; {pts} pts", f"training grade ({fmt_min(train(today))})"),
@@ -637,7 +647,8 @@ def build(rows, day, hist):
     h.append("<div class='tiles'>" + "".join(f"<div class='tile'><div class='v'>{v}</div><div class='l'>{l}</div></div>" for v, l in tiles) + "</div>")
     h.append(f"<div class='card' style='margin-top:12px'><b>{label}</b> <span class='sub'>{a:%a %b %d} - {b:%a %b %d} &middot; "
              f"the black tick is where you should be by tonight</span>"
-             + pace_bar("Points", week_pts, week_target, a, b, day)
+             + pace_bar("Day score", wk_sc, s_tgt, a, b, day) + f"<div class='sub'>{wk_hit} of {(day - a).days + 1} days hit &middot; stretch {s_str}</div>"
+             + pace_bar("Training points", week_pts, week_target, a, b, day)
              + pace_bar("Training", week_min, target, a, b, day, " min") + "</div>")
 
     h.append(f"<div class='card' style='margin-top:12px'><b>Training points: {pts}</b> ({pt_grade(pts).replace('<', '&lt;')}) &middot; "
@@ -734,7 +745,9 @@ def build(rows, day, hist):
             if nxt:
                 line += f" · next: {nxt // 1000}k = {grade(nxt, vm).split(' ')[0]}"
         msg.append(line)
+    msg.append(f"**Day score:** {sc['score']}/{d_tgt} = {sc['tp']} training + {sc['sp']} steps" + (" · day hit" if d_tgt and sc['score'] >= d_tgt else ""))
     msg.append(f"**Training:** {pts} pts = " + (" · ".join(f"{k} {v}" for k, v in pts_items) or "none"))
+    msg.append(f"**Week score:** {wk_sc} / {s_tgt} ({pace(wk_sc, s_tgt, a, b, day)[0]}) · {wk_hit} of {(day - a).days + 1} days hit · stretch {s_str}")
     msg.append(f"**{label}:** {week_pts} / {week_target} pts ({pace(week_pts, week_target, a, b, day)[0]}) · "
                f"{fmt_min(week_min)} of {fmt_min(target)} training ({pace(week_min, target, a, b, day)[0]})")
 

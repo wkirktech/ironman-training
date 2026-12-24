@@ -292,6 +292,18 @@ def summary(data=None):
     z2wk = sum(s["z2_min"] or 0 for s in sessions if a.isoformat() <= s["date"] <= today.isoformat() and s["type"] == "cardio")
     g = grip[-1] if grip else None
     best = lambda col: max((x[col] for x in grip[:-1]), default=0)
+    # day score (user 12-24): training points + step points against a daily target; today uses the live Garmin steps
+    import day_score as ds
+    live = live_steps(today)
+    def sc(r, day):
+        st = r.get("steps")
+        if day == today and ok_live(live):
+            st = max(st or 0, live["steps"])
+        return dict(d=day.isoformat(), pts=r.get("pts", 0), g=r.get("g", ""), steps=st, target=ds.day_target(day, label), **ds.score(r.get("pts", 0), st))
+    wdays = [sc(by.get((a + dt.timedelta(days=i)).isoformat(), {}), a + dt.timedelta(days=i)) for i in range((today - a).days + 1)]
+    s_tgt, s_str = ds.week_target(a, b, label)
+    s_now = sum(x["score"] for x in wdays)
+    s_exp = sum(x["target"] for x in wdays[:-1]) + (wdays[-1]["target"] if wdays else 0) * min(1, max(0, (dt.datetime.now().hour - 6) / 16))
     built = os.path.getmtime(os.path.join(EXPORT, "days.csv")) if os.path.exists(os.path.join(EXPORT, "days.csv")) else 0
     return dict(
         built=dt.datetime.fromtimestamp(built).strftime("%a %H:%M") if built else "",
@@ -300,8 +312,12 @@ def summary(data=None):
                   pts=pts, pts_target=tpts, pts_pace=pace(pts, tpts), min=round(mins), min_target=tmin, min_pace=pace(mins, tmin),
                   expect_pts=round(tpts * frac, 1), expect_min=round(tmin * frac),
                   grip=count("Grip"), bands=count("Bands"), knee=count("Knee night"), forge=count("Forge"), z2=round(z2wk),
-                  daily=[dict(d=r["d"], pts=r["pts"], g=r["g"]) for r in wk]),
-        day=dict(pts=t.get("pts", 0), grade=t.get("g", ""), steps=t.get("steps"), mins=t.get("tm", 0), workouts=t.get("wk", "")),
+                  daily=[dict(d=r["d"], pts=r["pts"], g=r["g"]) for r in wk],
+                  score=s_now, score_target=s_tgt, score_stretch=s_str, score_expect=round(s_exp, 1),
+                  score_pace=("rest" if not s_tgt else "stretch" if s_now >= s_str else "done" if s_now >= s_tgt else "ahead" if s_now >= s_exp * 1.15 and s_exp else "on track" if s_now >= s_exp else "behind"),
+                  days_hit=sum(1 for x in wdays if x["target"] and x["score"] >= x["target"]), days_so_far=len(wdays), scores=wdays),
+        day=dict(pts=t.get("pts", 0), grade=t.get("g", ""), steps=t.get("steps"), mins=t.get("tm", 0), workouts=t.get("wk", ""),
+                 **{k: wdays[-1][k] for k in ("tp", "sp", "score", "target")} if wdays else {}),
         streak=streak, steps7=round(sum(st7) / len(st7)) if st7 else None, steps7_hit=sum(1 for v in st7 if v >= STEP_GOAL),
         pts7=[dict(d=r.get("d", ""), pts=r.get("pts", 0)) for r in last7],
         grip=dict(date=g["date"], right=g["right"], left=g["left"], right_pr=bool(best("right") and g["right"] > best("right")),
@@ -313,11 +329,12 @@ def summary(data=None):
                     vo2=next((r["vo2"] for r in reversed(rows) if r["vo2"]), None), form=rows[-1]["form"] if rows else 0,
                     ctl=rows[-1]["ctl"] if rows else 0),
         month=month_days(today, by, sessions, rows),
-        steps_now=live_steps(today),
+        steps_now=live,
     )
 
 
 LIVE = os.path.join(ROOT, "data", "live_steps.json")
+ok_live = lambda v: isinstance(v, dict) and v.get("steps") is not None
 
 
 def live_steps(today, max_age=600):
@@ -541,7 +558,7 @@ const CATS = {strength: ["Strength", "var(--c1)"], cardio: ["Cardio", "var(--c2)
 const SPORTS = {swim: ["Swim", "var(--c7)"], bike: ["Bike", "var(--c4)"], run: ["Run", "var(--c2)"], strength: ["Strength", "var(--c1)"], mobility: ["Mobility", "var(--c3)"]};
 const LIFTC = {"Front squat": "var(--c1)", "Bench": "var(--c2)", "Deadlift": "var(--c3)", "Press": "var(--c4)"};
 const GRADEC = g => ({"A+++": "#5fd16f", "A+": "#3fbf52", "A": "#22a63a", "B": "#1a8a2e", "C": "#1d6b2a"}[g] || "#3a4a3d");
-const PACE = {done: ["✓ target hit", "ok"], ahead: ["▲ ahead", "ok"], "on track": ["● on track", "ok"], behind: ["▼ behind", "badc"], rest: ["rest week", "mute"]};
+const PACE = {stretch: ["★ stretch hit", "ok"], done: ["✓ target hit", "ok"], ahead: ["▲ ahead", "ok"], "on track": ["● on track", "ok"], behind: ["▼ behind", "badc"], rest: ["rest week", "mute"]};
 const hm = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m` : `${Math.round(m)}m`;
 const md = d => new Date(d + "T12:00").toLocaleDateString("en-US", {month: "short", day: "numeric"});
 const wd = d => new Date(d + "T12:00").toLocaleDateString("en-US", {weekday: "short"});
@@ -604,18 +621,20 @@ function lines(box, series, opt) {
 }
 
 function hero() {
-  const w = S.week, p = w.pts_target ? Math.min(1, w.pts / w.pts_target) : 0, ex = w.pts_target ? Math.min(1, w.expect_pts / w.pts_target) : 0;
-  const R = 62, C = 2 * Math.PI * R, pc = PACE[w.pts_pace] || ["", "mute"], mc = PACE[w.min_pace] || ["", "mute"];
+  // the ring = the week's day score (training + steps, user 12-24) vs the sum of the daily targets; the tick = where to be by now
+  const w = S.week, p = w.score_target ? Math.min(1, w.score / w.score_target) : 0, ex = w.score_target ? Math.min(1, w.score_expect / w.score_target) : 0;
+  const R = 62, C = 2 * Math.PI * R, pc = PACE[w.score_pace] || PACE[w.pts_pace] || ["", "mute"], mc = PACE[w.min_pace] || ["", "mute"], t = S.day;
+  const tp = t.target ? Math.min(1, (t.tp || 0) / Math.max(t.target, t.score)) * 100 : 0, ta = t.target ? Math.min(1, t.score / Math.max(t.target, t.score)) * 100 : 0;
   const tick = a => { const ang = a * 2 * Math.PI - Math.PI / 2; return `<line x1="${75 + 54 * Math.cos(ang)}" y1="${75 + 54 * Math.sin(ang)}" x2="${75 + 71 * Math.cos(ang)}" y2="${75 + 71 * Math.sin(ang)}" stroke="#efefef" stroke-width="2" opacity=".7"/>`; };
   const mp = w.min_target ? Math.min(1, w.min / w.min_target) * 100 : 0, me = w.min_target ? Math.min(1, w.expect_min / w.min_target) * 100 : 0, st = S.day.steps;
-  $("#hero").innerHTML = `<div class="ring" title="Week points vs target; the tick is where you should be by today">
+  $("#hero").innerHTML = `<div class="ring" title="Week day score vs target; the tick is where you should be by now">
     <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${R}" fill="none" stroke="#303030" stroke-width="12"/>
-    <circle cx="75" cy="75" r="${R}" fill="none" stroke="var(--acc)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C * p} ${C}" transform="rotate(-90 75 75)"/>${w.pts_target ? tick(ex) : ""}</svg>
-    <div class="c"><div class="big">${w.pts}</div><div class="of">of ${w.pts_target} pts</div></div></div>
+    <circle cx="75" cy="75" r="${R}" fill="none" stroke="var(--acc)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C * p} ${C}" transform="rotate(-90 75 75)"/>${w.score_target ? tick(ex) : ""}</svg>
+    <div class="c"><div class="big">${w.score}</div><div class="of">of ${w.score_target} · week</div></div></div>
     <div class="hgrid">
-     <div><div class="hk">${esc(w.label)} · day ${w.day}/${w.days}</div><div class="hv"><span class="badge ${pc[1]}">${pc[0]}</span></div><div class="hs">${w.expect_pts} pts expected by today</div></div>
+     <div><div class="hk">${esc(w.label)} · day ${w.day}/${w.days}</div><div class="hv"><span class="badge ${pc[1]}">${pc[0]}</span></div><div class="hs">${w.days_hit} of ${w.days_so_far} days hit · stretch ${w.score_stretch} · ${w.pts}/${w.pts_target} training pts</div></div>
      <div><div class="hk">Training</div><div class="hv">${hm(w.min)} <small class="mute" style="font-size:13px">/ ${hm(w.min_target)}</small></div><div class="pbar"><i style="width:${mp}%;background:var(--c1)"></i>${w.min_target ? `<b style="left:${me}%"></b>` : ""}</div><div class="hs ${mc[1]}">${mc[0]}</div></div>
-     <div><div class="hk">Today</div><div class="hv">${S.day.pts} pts <small class="mute" style="font-size:13px">${esc(S.day.grade || "")}</small></div><div class="hs">${st == null ? "steps sync tonight" : Math.round(st).toLocaleString() + " steps"}</div></div>
+     <div><div class="hk">Today</div><div class="hv">${t.score ?? t.pts} <small class="mute" style="font-size:13px">/ ${t.target ?? ""} · ${t.score >= t.target ? "day hit" : (t.target - t.score) + " to go"}</small></div><div class="pbar"><i style="width:${ta}%;background:#8fdda6"></i><i style="width:${tp}%;background:var(--acc);position:absolute;left:0;top:0"></i></div><div class="hs">${t.tp ?? t.pts} training + ${t.sp ?? 0} steps · ${st == null ? "steps sync tonight" : Math.round(st).toLocaleString() + " steps"}</div></div>
      <div><div class="hk">Streak</div><div class="hv">${S.streak} day${S.streak === 1 ? "" : "s"}</div><div class="hs">in a row with points</div></div>
      <div><div class="hk">Race day</div><div class="hv">${S.race_days} days</div><div class="hs">70.3 · ${md(S.race)} ${S.race.slice(0, 4)} · ${Math.floor(S.race_days / 7)} weeks</div></div>
     </div>`;

@@ -99,12 +99,19 @@ def build(day, rows=None, hist=None):
     avg_steps = sum(steps) / len(steps) if steps else 0
     best = max(wk, key=lambda x: x["total"])
     g = week_grade(pts / tpts if tpts else 0)
+    # day score (user 12-24, day_score.py): training points + step points vs a daily target, 10 weekdays / 6 weekends
+    import day_score as ds
+    for x in wk:
+        x["sc"], x["tgt"] = ds.score(x["total"], x["steps"]), ds.day_target(x["d"], label)
+    s_tot, (s_tgt, s_str) = sum(x["sc"]["score"] for x in wk), ds.week_target(a, b, label)
+    s_hit = sum(1 for x in wk if x["tgt"] and x["sc"]["score"] >= x["tgt"])
 
     css = nr.CSS + """.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ok{background:#e3f6ee;color:#0a7a52;text-align:center;font-weight:600}
 .no{background:#fafbfc;text-align:center;color:#c9ced8}.hit{color:#008a17;font-weight:600}.miss{color:#d03b3b;font-weight:600}"""
     h = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Weekly {a}</title><style>{css}</style></head><body><div class='wrap'>",
          f"<h1>Week: {a:%b %d} - {b:%b %d}</h1><div class='sub'>{label} &middot; {(ir.RACE - b).days} days to IRONMAN 70.3 Oregon</div>"]
-    tiles = [(f"{g.replace('<', '&lt;')}", f"week grade ({pts} / {tpts} pts)"),
+    tiles = [(f"{s_tot} / {s_tgt}", f"day score &middot; {s_hit}/{ndays} days hit &middot; stretch {s_str}"),
+             (f"{g.replace('<', '&lt;')}", f"week grade ({pts} / {tpts} pts)"),
              (f"{nr.fmt_min(tm)}", f"training (target {nr.fmt_min(tmin)})"),
              (f"{avg_steps:,.0f}", f"avg steps &middot; {sum(s >= 10000 for s in steps)}/{ndays} days 10k+"),
              (f"{best['d']:%a}", f"best day ({best['total']} pts)")]
@@ -115,6 +122,9 @@ def build(day, rows=None, hist=None):
 
     labels = [x["d"].strftime("%a") for x in wk]
     pcol = [GREEN if x["total"] >= 3 else (ORANGE if x["total"] else GREY) for x in wk]
+    h.append("<div class='card' style='margin-top:12px'><h3>Day score per day</h3><div class='sub'>training + steps &middot; green = day target hit (10 weekdays, 6 weekends), dashed = 10</div>"
+             + bars([x["sc"]["score"] for x in wk], labels, max(14, max(x["sc"]["score"] for x in wk)), 10,
+                    [GREEN if x["tgt"] and x["sc"]["score"] >= x["tgt"] else ORANGE for x in wk]) + "</div>")
     h.append("<div class='grid2' style='margin-top:12px'>"
              f"<div class='card'><h3>Training points per day</h3><div class='sub'>green = C or better (3+), dashed = 3</div>"
              + bars([x["total"] for x in wk], labels, max(11, max(x["total"] for x in wk)), 3, pcol) + "</div>"
@@ -231,6 +241,7 @@ def build(day, rows=None, hist=None):
     h.append("</div></body></html>")
 
     msg = [f"`WEEKLY` **Ironman weekly · {a:%b %d} - {b:%b %d}** · {label}",
+           f"**Day score:** {s_tot}/{s_tgt}" + (" · stretch hit" if s_tot >= s_str else " · hit" if s_tot >= s_tgt else " · missed") + f" · {s_hit}/{ndays} days hit",
            f"**Week grade {g}**: {pts}/{tpts} pts ({'hit' if pts >= tpts else 'missed'}) · training {nr.fmt_min(tm)}/{nr.fmt_min(tmin)}",
            f"**Steps:** avg {avg_steps:,.0f} · {sum(s >= 10000 for s in steps)}/{ndays} days 10k+ · best day {best['d']:%a} ({best['total']} pts)"]
     if prs or ups:

@@ -2,13 +2,13 @@
  "harness": "2.0",
  "platform": "android",
  "name": "Iron Coach",
- "prompt": "Iron Coach training dashboard widget for my phone, like the trading widget: important metrics first (week points vs target and pace, training minutes, streak, steps, grip and bands, race countdown), live from my PC, tap opens the full dashboard. Change: remove the Training, Zone 2 and Grip tiles; keep Streak, Steps and Race, and add grip strength (right/left lb) as a 4th smaller tile; tiles small, not stretched. Change: in the empty space at the bottom, show how many minutes I have until 10k, 15k steps, like my Garmin watch and Discord channel.",
+ "prompt": "Iron Coach training dashboard widget for my phone, like the trading widget: important metrics first (week points vs target and pace, training minutes, streak, steps, grip and bands, race countdown), live from my PC, tap opens the full dashboard. Change: remove the Training, Zone 2 and Grip tiles; keep Streak, Steps and Race, and add grip strength (right/left lb) as a 4th smaller tile; tiles small, not stretched. Change: in the empty space at the bottom, show how many minutes I have until 10k, 15k steps, like my Garmin watch and Discord channel. Change: the bar is a progress bar for today toward a daily target, one combined bar of workouts and steps so it grows through the day; each day's bar fills against its own target (lower on weekends); the weekly total moves to a separate line.",
  "look": {
   "level": 3,
   "style": "Points level",
   "move": "level",
-  "idea": "Week points vs target, and am I on pace",
-  "hero": "17 of 20 pts over a level bar with a pace tick",
+  "idea": "Today's score vs target, and the week's days hit",
+  "hero": "4 of 10 today over a level bar in two greens (training, steps)",
   "archetype": "level",
   "palette": "Matrix green on black: black ground, pale green ink, neon green accent and fill",
   "type": "default, hero 34/28 Bold, words 15, tiles 13 over 17"

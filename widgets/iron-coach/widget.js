@@ -1,5 +1,5 @@
-// Iron Coach: this plan week's training points against the target, as a level that fills, with a tick where the
-// person should be by today. Numbers come from their own PC over their private Tailscale network; a tap opens the full dashboard.
+// Iron Coach: TODAY's score (training points + step points, user 12-24) against the day's target, as a level that fills
+// in two greens (training, then steps); the week's days as bars filled against each day's own target. Numbers come from their own PC over their private Tailscale network; a tap opens the full dashboard.
 // Matrix green on black, like the person's other widgets. Tiles (user 12-23): Streak, Steps, Race, Grip; under them today's steps with minutes to 10k/15k (12-24).
 const M = Modifier, P = ColorProvider, { Normal, Medium, SemiBold, Bold } = FontWeight, middle = Alignment.CenterVertically;
 const K = { ground: P("#000000", "#000000"), ink: P("#E6FFEC", "#E6FFEC"), soft: P("#8FDDA6", "#8FDDA6"), muted: P("#7FC995", "#7FC995"),
@@ -17,32 +17,37 @@ const say = (text, size, weight, color, m = M, more) => Text(String(text), m, { 
 const heroSize = (value, room, most = 34) => [48, 34, 28].find(s => s <= most && [...String(value)].reduce((w, c) => w + (/[a-z .,:]/.test(c) ? 0.52 : c > '⹿' ? 1 : 0.6), 0) * s <= room * 0.92) ?? 20;
 const ok = o => o && typeof o === "object";
 
-const PACE = { done: "Target hit", ahead: "Ahead", "on track": "On track", behind: "Behind", rest: "Rest week" };
+const PACE = { stretch: "stretch hit", done: "target hit", ahead: "ahead", "on track": "on track", behind: "behind", rest: "rest week" };
 const weekOf = ctx => (ok(ctx.state.d) && ok(ctx.state.d.week) ? ctx.state.d.week : null);
-const verdict = w => (w ? PACE[w.pts_pace] ?? "" : "");
+const dayOf = ctx => (ok(ctx.state.d) && ok(ctx.state.d.day) && ctx.state.d.day.target != null ? ctx.state.d.day : null);
+const weekLine = w => (w && w.score_target ? `Week ${w.score} of ${w.score_target} · ${PACE[w.score_pace] ?? ""}` : "");
+// today's verdict: what filled it, then what is left
+const verdict = t => (!t ? "" : t.score >= t.target ? `${t.tp} training + ${t.sp} steps · day hit` : `${t.tp} training + ${t.sp} steps · ${t.target - t.score} to go`);
+const verdictShort = t => (!t ? "" : t.score >= t.target ? "Day hit" : `${t.target - t.score} to go`);
 
-// The level: the week's points fill the track; a light tick marks where the week should be by today.
-function level(ctx, w, high) {
-  const share = w && w.pts_target ? Math.min(1, w.pts / w.pts_target) : 0, exp = w && w.pts_target ? Math.min(1, w.expect_pts / w.pts_target) : 0;
-  return Canvas(M.fillMaxWidth().height(high).semantics({ contentDescription: w ? `${w.pts} of ${w.pts_target} points, ${verdict(w)}` : "Week points" }), { viewport: [100, 20], contentScale: ContentScale.FillBounds }, d => {
+// The level: today's score fills the track, training (neon) then steps (pale); past the target a light tick marks it.
+function level(ctx, t, high) {
+  const tgt = t && t.target ? t.target : 0, full = tgt ? Math.max(tgt, t.score) : 1;
+  const tr = tgt ? (t.tp / full) * 100 : 0, all = tgt ? Math.min(100, (t.score / full) * 100) : 0;
+  return Canvas(M.fillMaxWidth().height(high).semantics({ contentDescription: t ? `Today ${t.score} of ${t.target}: ${t.tp} training, ${t.sp} steps` : "Today's score" }), { viewport: [100, 20], contentScale: ContentScale.FillBounds }, d => {
     d.drawRoundRect({ color: K.track, topLeft: Offset(0, 2), size: Size(100, 16), cornerRadius: CornerRadius(8) });
-    d.drawRoundRect({ color: K.accent, topLeft: Offset(0, 2), size: Size(Math.max(share > 0 ? 4 : 2, share * 100), 16), cornerRadius: CornerRadius(8) });
-    if (w && w.pts_target && share < 1) d.drawRect({ color: K.ink, topLeft: Offset(Math.min(99, exp * 100) - 0.4, 0), size: Size(0.8, 20) });
+    if (all > 0) d.drawRoundRect({ color: K.soft, topLeft: Offset(0, 2), size: Size(Math.max(4, all), 16), cornerRadius: CornerRadius(8) });   // steps (pale)
+    if (tr > 0) d.drawRoundRect({ color: K.accent, topLeft: Offset(0, 2), size: Size(Math.max(4, tr), 16), cornerRadius: CornerRadius(8) });   // training (neon) on top
+    if (tgt && t.score > tgt) d.drawRect({ color: K.ink, topLeft: Offset((tgt / full) * 100 - 0.4, 0), size: Size(0.8, 20) });   // past the target: mark it
   });
 }
 
-// The week as bars: each day as tall as its points, today lit, days to come a dot on the base line.
+// The week as bars: each day filled against its own target (full = day hit, neon), days to come a line on the base.
 function bars(ctx, w, m) {
-  const start = dayOfIso(w?.start), n = w?.days ?? 7, got = {};
-  (w?.daily ?? []).forEach(x => got[x.d] = x.pts);
-  const mx = Math.max(6, ...Object.values(got));
+  const start = dayOfIso(w?.start), n = w?.days ?? 7, got = {}, hit = {};
+  (w?.scores ?? []).forEach(x => { got[x.d] = x.target ? x.score / x.target : 0; hit[x.d] = x.target && x.score >= x.target; });
   const iso = day => (isNaN(day) ? "" : new Date(day * DAY).toISOString().slice(0, 10)), today = isNaN(start) ? -1 : start + (w.day - 1);
   return Row(m, { horizontalArrangement: Arrangement.spacedBy(ctx.width < 170 ? 2 : 6) }, ...Array.from({ length: n }, (_, i) => {
-    const day = start + i, v = got[iso(day)] ?? 0, now = day === today, past = day < today;
+    const day = start + i, v = got[iso(day)] ?? 0, done = hit[iso(day)], now = day === today, past = day < today;
     const name = isNaN(day) ? "" : "SMTWTFS"[weekdayOf(day)];
-    return Column(M.weight(1).fillMaxHeight().semantics({ contentDescription: (now ? "Today, " : "") + v + " points" }), { horizontalAlignment: Alignment.CenterHorizontally },
+    return Column(M.weight(1).fillMaxHeight().semantics({ contentDescription: (now ? "Today, " : "") + (done ? "day hit" : Math.round(v * 100) + " percent of the day's target") }), { horizontalAlignment: Alignment.CenterHorizontally },
       Box(M.weight(1).fillMaxWidth(), { contentAlignment: Alignment.BottomCenter },
-        Box(M.fillMaxWidth().fillMaxHeight(Math.max(0.08, Math.min(1, v / mx))).background(v > 0 ? (now ? K.accent : K.soft) : (past || now ? K.line : K.track), RoundedCornerShape(6)))),
+        Box(M.fillMaxWidth().fillMaxHeight(Math.max(0.08, Math.min(1, v))).background(v > 0 ? (done ? K.accent : K.soft) : (past || now ? K.line : K.track), RoundedCornerShape(6)))),
       say(name, 13, now ? Bold : Medium, now ? K.ink : K.muted, M.padding({ top: 4 })));
   }));
 }
@@ -83,38 +88,40 @@ widget = {
   },
   actions: { async refresh(ctx) { await widget.load(ctx); } },
   lockScreen: {
-    circular: ctx => { const w = weekOf(ctx); return Box(M.fillMaxSize().padding(4).semantics({ contentDescription: w ? `Week points, ${w.pts} of ${w.pts_target}` : "Week points" }), { contentAlignment: Alignment.Center },
-      CircularProgressIndicator(M.fillMaxSize(), { progress: w && w.pts_target ? Math.min(1, w.pts / w.pts_target) : 0, color: Color.White, trackColor: Color(0x40FFFFFF) }),
-      Column(M.padding(10), { horizontalAlignment: Alignment.CenterHorizontally }, Text(w ? String(w.pts) : "–", { fontSize: 18, fontWeight: 700, lineHeight: 20 }), Text("pts", { fontSize: 11 }))); },
-    rectangular: ctx => { const w = weekOf(ctx); return Column(M.fillMaxSize().padding({ start: 18, end: 10, vertical: 8 }), { verticalArrangement: Arrangement.Center },
-      Text("Week points", { fontSize: 12, maxLines: 1 }), Text(w ? (ctx.width < 150 ? `${w.pts} of ${w.pts_target}` : `${w.pts} of ${w.pts_target} · ${verdict(w)}`) : "Loading", { fontSize: ctx.width < 150 ? 14 : 16, fontWeight: 700, maxLines: 1, overflow: TextOverflow.Ellipsis })); },
+    circular: ctx => { const t = dayOf(ctx); return Box(M.fillMaxSize().padding(4).semantics({ contentDescription: t ? `Today, ${t.score} of ${t.target}` : "Today's score" }), { contentAlignment: Alignment.Center },
+      CircularProgressIndicator(M.fillMaxSize(), { progress: t && t.target ? Math.min(1, t.score / t.target) : 0, color: Color.White, trackColor: Color(0x40FFFFFF) }),
+      Column(M.padding(ctx.width >= 64 ? 12 : 10), { horizontalAlignment: Alignment.CenterHorizontally }, Text(t ? String(t.score) : "–", { fontSize: 18, fontWeight: 700, lineHeight: 20 }), t && ctx.width >= 64 ? Text("of " + t.target, { fontSize: 11 }) : null)); },
+    rectangular: ctx => { const t = dayOf(ctx), w = weekOf(ctx); return Column(M.fillMaxSize().padding({ start: 18, end: 10, vertical: 8 }), { verticalArrangement: Arrangement.Center },
+      Text(w && w.score_target && ctx.width >= 150 ? `Today · week ${w.score}/${w.score_target}` : "Today", { fontSize: 12, maxLines: 1 }), Text(t ? (ctx.width < 150 ? `${t.score} of ${t.target}` : `${t.score} of ${t.target} · ${verdictShort(t)}`) : "Loading", { fontSize: ctx.width < 150 ? 14 : 16, fontWeight: 700, maxLines: 1, overflow: TextOverflow.Ellipsis })); },
   },
   render(ctx) {
     const W = ctx.width, H = ctx.height, E = edge(ctx), inner = W - 2 * E, f = ctx.size, w = weekOf(ctx), gap = 8, fs = Math.min(ctx.fontScale, 1.3);
     const old = ctx.state.at && ctx.now - ctx.state.at > 60 * 60000;
     const ago = old ? Math.round((ctx.now - ctx.state.at) / 3600000) + "h ago" : "";
-    const v = verdict(w), behind = w && w.pts_pace === "behind";
+    const t = dayOf(ctx), behind = w && w.score_pace === "behind";
     const colW = f === "wide" ? (inner - 12) / 2 : inner;
-    const heroText = w ? (colW < 170 ? `${w.pts}/${w.pts_target}` : `${w.pts} of ${w.pts_target} pts`) : "Iron Coach";
-    // the label leaves room for Refresh at the top end; the plan week's name only where it fits whole
-    const labelText = (room, r) => (w && room - r >= 150 * fs ? w.label : room - r >= 100 * fs ? "Week points" : "Week");
+    const v = t ? (colW >= 280 * fs ? verdict(t) : verdictShort(t)) : "";
+    const heroText = t ? (colW < 170 ? `${t.score}/${t.target}` : `${t.score} of ${t.target} today`) : "Iron Coach";
+    // the label leaves room for Refresh at the top end: the week's score and pace where it fits whole
+    // where the hero is the short "4/10", the label says whose number it is: today's
+    const labelText = (room, r) => (w && w.score_target && room >= 170 && room - r >= 200 * fs ? weekLine(w) : w && w.score_target && room >= 170 && room - r >= 110 * fs ? `Week ${w.score}/${w.score_target}` : "Today");
     const head = (room, withRefresh) => Column(M.fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(4) },
-      withRefresh ? Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: Arrangement.spacedBy(8) }, say(labelText(room, 36), 15, Normal, K.soft, M.weight(1)), refresh)
-        : say(labelText(room, 0), 15, Normal, K.soft),
-      say(heroText, heroSize(heroText, room), Bold, K.ink, M.semantics({ contentDescription: w ? `${w.pts} of ${w.pts_target} points this week` : "Loading" })),
-      say(w ? v + (ago && room >= 150 ? " · " + ago : !ago && room >= 200 ? ` · day ${w.day} of ${w.days}` : "") : ctx.loadError ? "PC offline" : "Loading", 15, SemiBold, behind ? K.warn : K.accent));
+      withRefresh ? Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: Arrangement.spacedBy(8) }, say(labelText(room, 36), 15, Normal, behind ? K.warn : K.soft, M.weight(1)), refresh)
+        : say(labelText(room, 0), 15, Normal, behind ? K.warn : K.soft),
+      say(heroText, heroSize(heroText, room), Bold, K.ink, M.semantics({ contentDescription: t ? `Today ${t.score} of ${t.target} points` : "Loading" })),
+      say(t ? v + (ago && room >= 150 ? " · " + ago : "") : ctx.loadError ? "PC offline" : "Loading", 15, SemiBold, t && t.score >= t.target ? K.accent : K.soft));
     const open = m => m.clickable(openUrl(PC)).semantics({ contentDescription: "Open the training dashboard" });
     let body;
     if (f === "wide" && H < 160) {   // a low cell: one row, the count and the level, refresh at the end
       body = Row(M.fillMaxSize().padding({ horizontal: E, vertical: 8 }), { verticalAlignment: middle, horizontalArrangement: Arrangement.spacedBy(12) },
         Column(open(M.weight(1)), { verticalArrangement: Arrangement.spacedBy(6) },
-          Row({ verticalAlignment: Alignment.Bottom, horizontalArrangement: Arrangement.spacedBy(8) }, say(heroText, 28, Bold, K.ink), say(v, 15, SemiBold, behind ? K.warn : K.accent, M.weight(1).padding({ bottom: 4 }))),
-          level(ctx, w, 14)), refresh);
+          Row({ verticalAlignment: Alignment.Bottom, horizontalArrangement: Arrangement.spacedBy(8) }, say(heroText, 28, Bold, K.ink), say(v, 15, SemiBold, t && t.score >= t.target ? K.accent : K.soft, M.weight(1).padding({ bottom: 4 }))),
+          level(ctx, t, 14)), refresh);
     } else if (f === "small") {   // the count, the verdict, the level
-      body = Column(open(M.fillMaxSize()).padding(E), head(inner, false), Spacer(M.weight(1)), level(ctx, w, 18));
+      body = Column(open(M.fillMaxSize()).padding(E), head(inner, false), Spacer(M.weight(1)), level(ctx, t, 18));
     } else if (f === "wide") {   // the head and the level at the start, 2 tiles at the end
       body = Row(M.fillMaxSize().padding(E), { horizontalArrangement: Arrangement.spacedBy(12) },
-        Column(open(M.weight(1).fillMaxHeight()), head(colW, false), Spacer(M.weight(1)), level(ctx, w, 18)),
+        Column(open(M.weight(1).fillMaxHeight()), head(colW, false), Spacer(M.weight(1)), level(ctx, t, 18)),
         Column(M.weight(1).fillMaxHeight(), { verticalArrangement: Arrangement.spacedBy(gap) },
           Row(M.fillMaxWidth(), { horizontalArrangement: Arrangement.End }, refresh),
           w ? grid(metrics(ctx).slice(0, H >= 190 * fs ? 2 : 1), 1, M.fillMaxWidth().weight(1), 6) : Spacer(M.weight(1))));
@@ -132,7 +139,7 @@ widget = {
           say(togo.s.toLocaleString("en-US") + " steps", 15, SemiBold, K.ink), say(togo.text, 13, Normal, K.accent, M, { fontFeatureSettings: "tnum" }));
       // short bars (user 12-23: tall bars waste the room the Month widget needs below); any slack goes to the bottom
       body = Column(M.fillMaxSize().padding(E), { verticalArrangement: Arrangement.spacedBy(gap) },
-        head(inner, true), Column(open(M.fillMaxWidth()), { verticalArrangement: Arrangement.spacedBy(gap) }, level(ctx, w, 18), bars(ctx, w, M.fillMaxWidth().height(64).padding({ top: 4 }))),
+        head(inner, true), Column(open(M.fillMaxWidth()), { verticalArrangement: Arrangement.spacedBy(gap) }, level(ctx, t, 18), bars(ctx, w, M.fillMaxWidth().height(64).padding({ top: 4 }))),
         show.length ? grid(show, cols, M.fillMaxWidth().height(rows * tileH + (rows - 1) * gap)) : null, stepLine, Spacer(M.weight(1)));
     }
     return Surface({ color: K.ground, contentColor: K.ink }, body);
