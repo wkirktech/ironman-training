@@ -116,6 +116,8 @@ def load():
         s["zones"] = z
         s["load"] = round(sum((i + 1) * v for i, v in enumerate(z))) if z else 0   # Edwards: minutes x zone number
         s["cat"], s["sport"] = category(s), sport(s)
+        if s["cat"] == "strength":   # user 12-23: the zone formula is built for cardio, so strength counts half;
+            s["load"] = 0 if not s["sets"] else round(s["load"] / 2)   # no logged sets = the watch was left running
     load_by = {}
     for s in sessions:   # walks are recovery in this plan: they add no training load
         if s["cat"] != "walk":
@@ -271,7 +273,7 @@ th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.
 <div class="card"><h2>Minutes by type</h2><p class="sub">Every session's minutes, stacked per day</p><div class="legend" id="lmin"></div><div class="chart" id="cmin"></div></div>
 </div>
 <div class="grid2">
-<div class="card"><h2>Fitness, fatigue and form</h2><p class="sub">Training load from heart-rate zones (walks left out) · fitness = 6-week average, fatigue = 1-week · form = fitness − fatigue</p><div class="legend"><span><i style="background:var(--c1)"></i>Fitness</span><span><i style="background:var(--c2)"></i>Fatigue</span><span><i style="background:var(--c3)"></i>Form</span></div><div class="chart" id="cload"></div></div>
+<div class="card"><h2>Fitness, fatigue and form</h2><p class="sub">Training load from heart-rate zones (walks left out, strength at half) · fitness = 6-week average, fatigue = 1-week · form = fitness − fatigue</p><div class="legend"><span><i style="background:var(--c1)"></i>Fitness</span><span><i style="background:var(--c2)"></i>Fatigue</span><span><i style="background:var(--c3)"></i>Form</span></div><div class="chart" id="cload"></div></div>
 <div class="card"><h2>Easy vs hard, by week</h2><p class="sub">Cardio minutes by heart-rate zone · base training aims for about 80% easy</p><div class="legend"><span><i style="background:var(--c3)"></i>Easy (Z1–2)</span><span><i style="background:var(--c4)"></i>Moderate (Z3)</span><span><i style="background:var(--c2)"></i>Hard (Z4–5)</span></div><div class="chart" id="czmix"></div></div>
 </div>
 <div class="grid2">
@@ -288,7 +290,7 @@ th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.
 <div class="card"><h2>Run cadence</h2><p class="sub">Steps per minute on runs the watch saved as a run (outdoor or treadmill) · 170+ = shorter, softer strides</p><div class="chart" id="cspm"></div></div>
 </div>
 <div class="card"><h2>Sessions <small id="nses" style="color:var(--mute);font-weight:400"></small></h2><p class="sub">Newest first</p><div class="tbox"><table id="ses"></table></div></div>
-<details class="foot"><summary>How the numbers are worked out</summary><p>Points and grades are the nightly report's. Pace compares the week so far with a straight line to the target. Zone 2 = HR 113-132; the weekly Zone 2 target is half the week's training-minute target. Load per session = minutes in each zone × the zone number (Edwards); fitness and fatigue are 42- and 7-day weighted averages of daily load, form is yesterday's fitness minus fatigue (below −10 = building, above +5 = fresh). 1-rep max: a tested max from the watch wins; otherwise the best Brzycki estimate (weight × 36 ÷ (37 − reps), sets of 10 or fewer) from the last 6 weeks. The old Google Sheet is left out: it may hold someone else's numbers.</p></details>
+<details class="foot"><summary>How the numbers are worked out</summary><p>Points and grades are the nightly report's. Pace compares the week so far with a straight line to the target. Zone 2 = HR 113-132; the weekly Zone 2 target is half the week's training-minute target. Load per session = minutes in each zone × the zone number (Edwards); strength counts half, and a strength session with no logged sets counts nothing (the watch was left running); fitness and fatigue are 42- and 7-day weighted averages of daily load, form is yesterday's fitness minus fatigue (below −10 = building, above +5 = fresh). 1-rep max: a tested max from the watch wins; otherwise the best Brzycki estimate (weight × 36 ÷ (37 − reps), sets of 10 or fewer) from the last 6 weeks. The old Google Sheet is left out: it may hold someone else's numbers.</p></details>
 <p class="foot" id="gen"></p></div>
 <script>
 const D = __DATA__, S = __SUMMARY__, GEN = "__GEN__";
