@@ -19,7 +19,7 @@ HISTORY = os.path.join(ir.ROOT, "data", "lifts_history.csv")
 MANUAL = os.path.join(ir.ROOT, "data", "lifts_manual.csv")   # self-reported lifts (date_est = 1 when approximate)
 KINDS = {0: "warm-up", 1: "work", 2: "aux", 5: "power", 6: "work", 7: "burnout", 8: "hold",
          10: "work", 11: "burnout", 12: "hold", 13: "pyramid", 14: "bonus", 20: "bonus app", 21: "grip test",
-         22: "max test"}   # 22 = monthly 1RM test (Iron Coach, planned 12-23)
+         22: "max test"}   # 22 = monthly 1RM test (Iron Coach 12-23b): reps 1 = made, 0 = missed
 LIFT_FIELDS = ["date", "date_est", "source", "workout", "exercise", "kind", "set", "reps", "weight_lb", "hold_s", "note"]
 
 
@@ -36,7 +36,7 @@ def watch_sets(x):
             if k is None:   # knee moves, yoga poses, markers
                 continue
             out.append(dict(date=x["r"]["t"].date().isoformat(), date_est=0, source="watch:" + x["r"]["file"],
-                            workout=x["name"], exercise=name, kind=k, set=i, reps=s["set_reps"] or "",
+                            workout=x["name"], exercise=name.removesuffix(" max test"), kind=k, set=i, reps=s["set_reps"] or "",
                             weight_lb=s["set_weight"] or "", hold_s=s["hold_s"] or "", note=""))
     return out
 

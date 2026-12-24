@@ -338,9 +338,9 @@ def set_groups(c):
         elif m in HOME and k in (6, 7, 8):
             names = HOME[m][1]
             name = names[s["exercise"]] if s["exercise"] < len(names) else f"Exercise {s['exercise'] + 1}"
-        elif m == 0 and k in (0, 1, 13):
+        elif m == 0 and k in (0, 1, 13, 22):   # 22 = monthly max test attempt (reps 1 made / 0 missed)
             d = LIFT_DAYS[(c["lift_day"] or 1) - 1]
-            name = (d[2] if c["at_home"] else d[1]) + {0: " warm-up", 1: "", 13: " pyramid"}[k]
+            name = (d[2] if c["at_home"] else d[1]) + {0: " warm-up", 1: "", 13: " pyramid", 22: " max test"}[k]
         elif k == 20:
             e = s["exercise"]
             nm, sec = BX[e] if e < len(BX) else (f"move {e + 1}", 0)
@@ -529,7 +529,8 @@ def day_points(ss):
         lines = set_lines(c) if c and c["sets"] else []
         for ln in lines:
             names.setdefault(ln[0].split(":")[0] if ":" in ln[0] else "", set()).add(ln[0])
-        if k == "strength" and c and c["session_mode"] == 0 and any(s["set_kind"] == 1 for s in c["sets"]):
+        if k == "strength" and c and c["session_mode"] == 0 and any(s["set_kind"] == 1 or (s["set_kind"] == 22 and s["set_reps"])
+                                                                     for s in c["sets"]):   # a made max test counts as the lift
             items[x["name"]] = 4
         elif k == "strength" and c and c["session_mode"] == BX_MODE:
             # Bonus 1 + Grip 1 (user 12-23), each for a move finished (all its sets); the grip test alone scores nothing
@@ -764,9 +765,45 @@ def build(rows, day, hist):
     g = grip_line(today, day)
     if g:
         msg.append(g)
+    msg += max_test_lines(today, day)
     if flags:
         msg.append("⚠ **Missing weights:** " + ", ".join(flags) + ". Reply with them.")
     return "\n".join(h), "\n".join(msg)
+
+
+def max_test_lines(today, day):
+    """'Max test: Front Squat **235** (was 225, +10) **PR!**' for each lift tested on the watch today.
+    'was' = the best max test before today (watch or self-reported in lifts_manual.csv)."""
+    import csv
+    best = {}
+    for x in today:
+        c = x["coach"]
+        if not (c and c["session_mode"] == 0):
+            continue
+        d = LIFT_DAYS[(c["lift_day"] or 1) - 1]
+        for s in c["sets"]:
+            if s["set_kind"] == 22:
+                best[d[1]] = max(best.get(d[1], 0), s["set_weight"] if s["set_reps"] else 0)
+    if not best:
+        return []
+    alias = {"Trap Bar Deadlift": ("Trap Bar Deadlift", "Deadlift")}
+    prev = {}
+    path = os.path.join(ir.ROOT, "data", "export", "lifts.csv")
+    if os.path.exists(path):
+        for r in csv.DictReader(open(path, encoding="utf-8")):
+            if r["kind"] == "max test" and r["date"] < str(day) and r["reps"] and float(r["reps"]) >= 1:
+                for lift in best:
+                    if r["exercise"] in alias.get(lift, (lift,)):
+                        prev[lift] = max(prev.get(lift, 0), float(r["weight_lb"]))
+    out = []
+    for lift, b in best.items():
+        p = prev.get(lift)
+        if not b:
+            out.append(f"Max test: {lift} no lift made" + (f" (max stays {p:g})" if p else ""))
+            continue
+        tail = f" (was {p:g}, {b - p:+g})" + (" **PR!**" if b > p else "") if p else ""
+        out.append(f"Max test: {lift} **{b:g}**{tail}")
+    return out
 
 
 def grip_line(today, day):
