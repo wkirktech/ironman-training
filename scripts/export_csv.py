@@ -18,7 +18,7 @@ OUT = os.path.join(ir.ROOT, "data", "export")
 HISTORY = os.path.join(ir.ROOT, "data", "lifts_history.csv")
 MANUAL = os.path.join(ir.ROOT, "data", "lifts_manual.csv")   # self-reported lifts (date_est = 1 when approximate)
 KINDS = {0: "warm-up", 1: "work", 2: "aux", 5: "power", 6: "work", 7: "burnout", 8: "hold",
-         10: "work", 11: "burnout", 12: "hold", 13: "pyramid", 14: "bonus"}
+         10: "work", 11: "burnout", 12: "hold", 13: "pyramid", 14: "bonus", 20: "bonus app", 21: "grip test"}
 LIFT_FIELDS = ["date", "date_est", "source", "workout", "exercise", "kind", "set", "reps", "weight_lb", "hold_s", "note"]
 
 

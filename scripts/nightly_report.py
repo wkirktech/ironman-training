@@ -64,6 +64,16 @@ AUX = [(["KB Top Press", "2-Arm KB Swings", "SA Anti-Rotation", "Face Pulls"], {
 BONUS = ["Hip Thrust", "Leg Extension", "Leg Curl", "Hip Abductor", "Hip Adductor", "Dips", "Rope Dips", "Pull-ups",
          "Weighted Pull-ups", "Ab Slider", "Back Extension", "Weighted Back Ext", "Side Leg Raise",
          "SL Deadlift", "Pistol Squat", "BOSU Pistol Squat"]
+# Bonus app (session_mode 20, user 12-23). set_kind 20 = a set, exercise = index (mirror of Moves.ALL, only ever
+# appended to; section 3 = grip). set_kind 21 = grip test squeeze: exercise 0 right / 1 left, set_weight = lb.
+BX = [("Slant-Board Squat", 0), ("Hip Thrust", 0), ("SL Deadlift", 0), ("Leg Extension", 0), ("Leg Curl", 0),
+      ("Hip Abductor", 0), ("Hip Adductor", 0), ("Pistol Squat", 0), ("BOSU Pistol Squat", 0), ("Side Leg Raise", 0),
+      ("Pull-ups", 1), ("Weighted Pull-ups", 1), ("Dips", 1), ("Rope Dips", 1), ("Ab Slider", 2), ("Back Extension", 2),
+      ("Weighted Back Ext", 2), ("Grip Test", 3), ("CoC Gripper 1.5", 3), ("Wrist Roller", 3), ("Rope Pull-ups", 3),
+      ("Rope Hang", 3)]
+BX_MODE = 20
+BX_FULL = {"CoC Gripper 1.5": 6}   # entries for a finished move (per-hand moves log right and left); others 3
+GRIP_CSV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "grip_tests.csv")
 
 
 # ---------- watch ----------
@@ -291,6 +301,11 @@ def coach_name(c):
         return LIFT_DAYS[(c["lift_day"] or 1) - 1][0] + (" (home)" if c["at_home"] else "")
     if m == 1:
         return "Yoga"
+    if m == BX_MODE:   # Bonus app: named by what was done
+        kinds = {s["set_kind"] for s in c["sets"]}
+        grip = 21 in kinds or any(s["set_kind"] == 20 and s["exercise"] < len(BX) and BX[s["exercise"]][1] == 3 for s in c["sets"])
+        other = any(s["set_kind"] == 20 and (s["exercise"] >= len(BX) or BX[s["exercise"]][1] != 3) for s in c["sets"])
+        return " + ".join((["Bonus"] if other else []) + (["Grip"] if grip else [])) or "Bonus"
     if m in (7, 8):
         return "Maintenance: " + HOME[m][0]
     if m in HOME:
@@ -326,6 +341,12 @@ def set_groups(c):
         elif m == 0 and k in (0, 1, 13):
             d = LIFT_DAYS[(c["lift_day"] or 1) - 1]
             name = (d[2] if c["at_home"] else d[1]) + {0: " warm-up", 1: "", 13: " pyramid"}[k]
+        elif k == 20:
+            e = s["exercise"]
+            nm, sec = BX[e] if e < len(BX) else (f"move {e + 1}", 0)
+            name = ("Grip: " if sec == 3 else "Bonus: ") + nm
+        elif k == 21:
+            name = "Grip test " + ("L" if s["exercise"] else "R")
         elif k == 14:
             e = s["exercise"]
             name = "Bonus: " + (BONUS[e] if e < len(BONUS) else f"move {e + 1}")
@@ -360,6 +381,10 @@ def set_lines(c):
         ss = groups[name]
         pk = [s["peak"] for s in ss if s.get("peak")]
         hr = f"{max(pk)} peak / {sum(pk) / len(pk):.0f} avg peak" if pk else "-"
+        if name.startswith("Grip test"):
+            lbs = [s["set_weight"] for s in ss]
+            out.append((name, f"best {max(lbs)} lb (" + ", ".join(map(str, lbs)) + ")", hr, False))
+            continue
         miss = (name in WEIGHTED or (m == 0 and name in (d[1] for d in LIFT_DAYS))) and all(not s["set_weight"] for s in ss)
         if all(not s["set_reps"] and not s["hold_s"] for s in ss):
             out.append((name, f"{len(ss)} done", hr, miss))
@@ -460,7 +485,8 @@ def session(r, cache={}):
 def day_sessions(rows, d):
     """Sessions on day d, without short non-walk tests; (kept, number dropped)."""
     ss = [session(r) for r in rows if r["t"].date() == d]
-    keep = [x for x in ss if x["kind"] == "walk" or x["mins"] >= SHORT_MIN]
+    keep = [x for x in ss if x["kind"] == "walk" or x["mins"] >= SHORT_MIN
+            or (x["coach"] and x["coach"]["session_mode"] == BX_MODE and x["coach"]["sets"])]
     return keep, len(ss) - len(keep)
 
 
@@ -504,6 +530,13 @@ def day_points(ss):
             names.setdefault(ln[0].split(":")[0] if ":" in ln[0] else "", set()).add(ln[0])
         if k == "strength" and c and c["session_mode"] == 0 and any(s["set_kind"] == 1 for s in c["sets"]):
             items[x["name"]] = 4
+        elif k == "strength" and c and c["session_mode"] == BX_MODE:
+            # Bonus 1 + Grip 1 (user 12-23), each for a move finished (all its sets); the grip test alone scores nothing
+            _, groups = set_groups(c)
+            for nm, ss_ in groups.items():
+                part, _, move = nm.partition(": ")
+                if part in ("Bonus", "Grip") and len(ss_) >= BX_FULL.get(move, 3):
+                    items[part] = 1
         elif k == "strength" and c and c["session_mode"] in (2, 3, 4, 10):
             if len(lines) >= 0.8 * len(HOME[c["session_mode"]][1]):
                 items[x["name"]] = 3
@@ -727,9 +760,45 @@ def build(rows, day, hist):
         done.append("• **Add-ons:** " + ", ".join(adds))
     msg.append("**Done today**" if done else "**Done today:** nothing logged")
     msg += done
+    g = grip_line(today, day)
+    if g:
+        msg.append(g)
     if flags:
         msg.append("⚠ **Missing weights:** " + ", ".join(flags) + ". Reply with them.")
     return "\n".join(h), "\n".join(msg)
+
+
+def grip_line(today, day):
+    """Today's grip test (best per hand) vs the best before today; saved to data/grip_tests.csv."""
+    import csv
+    best = {}
+    for x in today:
+        c = x["coach"]
+        if not (c and c["session_mode"] == BX_MODE):
+            continue
+        for s in c["sets"]:
+            if s["set_kind"] == 21:
+                h = "L" if s["exercise"] else "R"
+                best[h] = max(best.get(h, 0), s["set_weight"])
+    if not best:
+        return None
+    rows = list(csv.DictReader(open(GRIP_CSV, encoding="utf-8"))) if os.path.exists(GRIP_CSV) else []
+    before = [r for r in rows if r["date"] < str(day)]
+    rows = before + [r for r in rows if r["date"] > str(day)] + [{"date": str(day), "right": best.get("R", 0), "left": best.get("L", 0)}]
+    rows.sort(key=lambda r: r["date"])
+    with open(GRIP_CSV, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["date", "right", "left"])
+        w.writeheader()
+        w.writerows(rows)
+    parts = []
+    for h, col, word in (("R", "right", "Right"), ("L", "left", "Left")):
+        if h not in best:
+            continue
+        prev = max((int(r[col]) for r in before), default=0)
+        last = int(before[-1][col]) if before else 0
+        tag = " **PR!**" if prev and best[h] > prev else ""
+        parts.append(f"{word} {best[h]} lb" + (f" ({best[h] - last:+d})" if last else "") + tag)
+    return "💪 **Grip test:** " + " · ".join(parts)
 
 
 def archive(path, note):
