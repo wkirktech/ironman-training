@@ -98,8 +98,8 @@ def load():
             continue
         key = (lift, r["date"])
         if r["kind"] == "max test":   # the monthly 1RM test on the watch: the real number
-            if n >= 1 and w > tested.get(key, (0,))[0]:
-                tested[key] = (round(w), f"{w:g} x {n:g}")
+            if n >= 1 and w > tested.get(key, (0,))[0]:   # a self-reported max (lifts_manual.csv) counts until the watch tests it
+                tested[key] = (round(w), f"{w:g} x {n:g}", "you" if r["source"] == "self-reported" else "watch")
             continue
         if r["kind"] not in ("work", "pyramid", "power") or n > 10 or r["source"].startswith("sheet"):
             continue   # the old Google Sheet may hold someone else's numbers (user 12-23): left out
@@ -142,7 +142,7 @@ def load():
     lifts = {}
     for name in LIFTS:
         e = [dict(d=k[1], v=v[0], set=v[1]) for k, v in sorted(est.items(), key=lambda kv: kv[0][1]) if k[0] == name]
-        t = [dict(d=k[1], v=v[0], set=v[1]) for k, v in sorted(tested.items(), key=lambda kv: kv[0][1]) if k[0] == name]
+        t = [dict(d=k[1], v=v[0], set=v[1], by=v[2]) for k, v in sorted(tested.items(), key=lambda kv: kv[0][1]) if k[0] == name]
         recent = [x for x in e if x["d"] >= lo]
         lifts[name] = dict(est=e, tested=t, recent=max(recent, key=lambda x: x["v"]) if recent else None,
                            test=t[-1] if t else None, old=old.get(name))
@@ -390,9 +390,9 @@ function quads(days, sx) {
   const avgP = days.length ? pts / days.length : 0, grade = [[11, "A+++"], [9, "A+"], [7, "A"], [5, "B"], [3, "C"]].find(g => avgP >= g[0])?.[1] || "<C";
   $("#qrange").innerHTML = cell("Points", pts, `${act} of ${days.length} days`) + cell("Avg grade", grade, `${avgP.toFixed(1)} pts / day`) + cell("Time", hm(mins), "in the selected type") + cell("Sessions", sx.length, sx.length ? `${(sx.length / Math.max(1, days.length / 7)).toFixed(1)} a week` : "");
   const L = D.lifts, anyTest = Object.values(L).some(x => x.test);
-  $("#qsnote").textContent = anyTest ? "" : "estimates until the first watch max test";
+  $("#qsnote").textContent = Object.values(L).every(x => x.test && x.test.by === "watch") ? "" : "~ = estimate until the watch max test";
   $("#qstr").innerHTML = Object.keys(LIFTC).map(k => { const x = L[k], t = x.test, r = x.recent;
-    return cell(k, t ? `${t.v}<small> lb</small>` : r ? `~${r.v}<small> lb</small>` : "–", t ? `tested ${md(t.d)}` : r ? `from ${r.set} · ${md(r.d)}` : "no sets in 6 weeks"); }).join("");
+    return cell(k, t ? `${t.v}<small> lb</small>` : r ? `~${r.v}<small> lb</small>` : "–", t ? (t.by === "you" ? `your max · ${md(t.d)}` : `tested ${md(t.d)}`) : r ? `from ${r.set} · ${md(r.d)}` : "no sets in 6 weeks"); }).join("");
   const form = E.form ?? 0, fl = form > 5 ? ["Fresh", "ok"] : form >= -10 ? ["Neutral", ""] : form >= -30 ? ["Building", "warnc"] : ["Heavy load", "badc"];
   const rd = E.rhr7 != null && E.rhr28 != null ? E.rhr7 - E.rhr28 : null;
   $("#qeng").innerHTML = cell("Zone 2 this week", "", `of ${E.z2_target} min target`, gauge(w.z2, E.z2_target)) +
@@ -468,7 +468,7 @@ function render() {
   const slo = lo > "2000" && lo > addDays(S.today, -365) ? addDays(S.today, -365) : lo, todo = [];
   $("#pstr").innerHTML = ""; Object.keys(LIFTC).forEach(k => { const x = D.lifts[k], est = x.est.filter(p => p.d >= slo), tst = x.tested.filter(p => p.d >= slo);
     const p = document.createElement("div"); p.className = "panel"; const top = x.test || x.recent;
-    p.innerHTML = `<div class="pk"><span style="color:var(--fg);font-size:14px"><span class="tag" style="background:${LIFTC[k]}"></span>${k}</span><b>${top ? (x.test ? "" : "~") + top.v : "–"}<span> lb</span></b></div><div class="mute" style="font-size:12px">${x.test ? "tested " + md(x.test.d) : x.recent ? "estimate, last 6 weeks" : "no recent sets"}</div><div class="chart" style="min-height:150px"></div>`;
+    p.innerHTML = `<div class="pk"><span style="color:var(--fg);font-size:14px"><span class="tag" style="background:${LIFTC[k]}"></span>${k}</span><b>${top ? (x.test ? "" : "~") + top.v : "–"}<span> lb</span></b></div><div class="mute" style="font-size:12px">${x.test ? (x.test.by === "you" ? "your max, set " : "tested ") + md(x.test.d) : x.recent ? "estimate, last 6 weeks" : "no recent sets"}</div><div class="chart" style="min-height:150px"></div>`;
     $("#pstr").appendChild(p);
     todo.push(() => lines(p.querySelector(".chart"), [{name: "Estimate", color: LIFTC[k], pts: est.map(e => ({d: e.d, v: e.v, info: e.set}))}, {name: "Tested", color: "#efefef", diamond: true, dotsOnly: true, pts: tst.map(e => ({d: e.d, v: e.v, info: e.set}))}],
       {aria: k + " 1-rep max", H: 150, empty: "No sets in the last 12 months."})); });
