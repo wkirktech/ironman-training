@@ -312,7 +312,41 @@ def summary(data=None):
         engine=dict(z2_target=round(tmin / 2), rhr7=_avg([r["rhr"] for r in rows[-7:]]), rhr28=_avg([r["rhr"] for r in rows[-35:-7]]),
                     vo2=next((r["vo2"] for r in reversed(rows) if r["vo2"]), None), form=rows[-1]["form"] if rows else 0,
                     ctl=rows[-1]["ctl"] if rows else 0),
+        month=month_days(today, by, sessions, rows),
     )
+
+
+def _short(t, n=32):
+    """Cut a calendar title at a word, before an open bracket that would be left unclosed."""
+    if len(t) <= n:
+        return t
+    t = t[:n].rsplit(" ", 1)[0]
+    return t.split(" (")[0] if "(" in t and ")" not in t.split("(")[-1] else t
+
+
+def month_days(today, by, sessions, rows):
+    """This month for the phone widget's calendar (user 12-23): per day with anything on it, the points, what was
+    done (watch sessions, walks left out) and what Google Calendar planned (title, time, done)."""
+    first = today.replace(day=1)
+    nxt = (first + dt.timedelta(days=32)).replace(day=1)
+    try:
+        plan = planned(sessions, rows)
+    except Exception as e:   # the calendar is extra: never let it break the widget feed
+        print("month: plan failed:", e, file=sys.stderr)
+        plan = {}
+    done = {}
+    for s in sessions:
+        if first.isoformat() <= s["date"] < nxt.isoformat() and s["cat"] != "walk":
+            done.setdefault(s["date"], []).append((s["workout"] or s["type"]).strip()[:24])
+    out = []
+    d = first
+    while d < nxt:
+        k = d.isoformat()
+        pts, ss, pl = by.get(k, {}).get("pts", 0), done.get(k, [])[:4], plan.get(k, [])[:4]
+        if pts or ss or pl:
+            out.append(dict(d=k, pts=pts, s=ss, p=[dict(t=_short(x["t"]), at=x["at"], ok=x["done"]) for x in pl]))
+        d += dt.timedelta(days=1)
+    return dict(start=first.isoformat(), days=(nxt - first).days, today=today.isoformat(), items=out)
 
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
