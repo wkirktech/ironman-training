@@ -486,6 +486,7 @@ def day_sessions(rows, d):
     """Sessions on day d, without short non-walk tests; (kept, number dropped)."""
     ss = [session(r) for r in rows if r["t"].date() == d]
     keep = [x for x in ss if x["kind"] == "walk" or x["mins"] >= SHORT_MIN
+            or (x["kind"] == "cardio" and x["mins"] >= 1)   # warm-up runs count (user 12-23: 2-min treadmill warm-up)
             or (x["coach"] and x["coach"]["session_mode"] == BX_MODE and x["coach"]["sets"])]
     return keep, len(ss) - len(keep)
 
