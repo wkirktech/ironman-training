@@ -313,7 +313,35 @@ def summary(data=None):
                     vo2=next((r["vo2"] for r in reversed(rows) if r["vo2"]), None), form=rows[-1]["form"] if rows else 0,
                     ctl=rows[-1]["ctl"] if rows else 0),
         month=month_days(today, by, sessions, rows),
+        steps_now=live_steps(today),
     )
+
+
+LIVE = os.path.join(ROOT, "data", "live_steps.json")
+
+
+def live_steps(today, max_age=600):
+    """Today's steps from Garmin Connect, as the watch last synced them (user 12-24: the widget shows minutes to 10k/15k
+    like the watch). Cached 10 min in data/live_steps.json, so phone refreshes don't hammer Garmin. None if offline."""
+    import time
+    try:
+        c = json.load(open(LIVE, encoding="utf-8"))
+        if c.get("d") == today.isoformat() and time.time() - c.get("t", 0) < max_age:
+            return c.get("v")
+    except Exception:
+        c = {}
+    v = None
+    try:
+        import garmin_sync
+        st = (garmin_sync.client().get_user_summary(today.isoformat()) or {}).get("totalSteps")
+        v = dict(steps=int(st or 0), at=dt.datetime.now().strftime("%H:%M"))
+    except Exception:
+        v = c.get("v") if c.get("d") == today.isoformat() else None   # Garmin unreachable: keep today's last value
+    try:
+        json.dump(dict(d=today.isoformat(), t=time.time(), v=v), open(LIVE, "w", encoding="utf-8"))
+    except Exception:
+        pass
+    return v
 
 
 def _short(t, n=32):
