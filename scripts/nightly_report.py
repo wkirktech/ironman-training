@@ -852,16 +852,18 @@ def main():
         sys.path.insert(0, ir.DV)
         import discord_voice as dv
         pngs = [p for p in dv.render_png(path) if not blank(p)]
+        try:   # CSVs first, so the dashboard + its stats card (added to this post) are tonight's numbers
+            import export_csv, dashboard
+            export_csv.export(rows, hist)
+            dashboard.build()
+            pngs.append(dashboard.card())
+        except Exception as e:
+            print("csv export / dashboard:", e)
         dv.post(msg, pngs, channel="ironman-progress")   # progress channel: text + images only
         try:
             archive(path, f"`NIGHTLY` {day:%a %b %d} report (.html)")
         except Exception as e:
             print("archive:", e)
-        try:   # CSVs stay current every night; they're posted with the weekly Training Log
-            import export_csv
-            export_csv.export(rows, hist)
-        except Exception as e:
-            print("csv export:", e)
         if day == week_window(day)[1]:   # last day of the plan week (Sunday from Dec 14): weekly + Training Log
             try:
                 import weekly_report

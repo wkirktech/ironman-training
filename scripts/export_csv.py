@@ -5,7 +5,7 @@ python export_csv.py   writes data/export/{lifts,days,sessions}.csv and prints t
 lifts.csv     every set: the old Google Sheet history (data/lifts_history.csv) + every Iron Coach set from the
               watch, with data/corrections.json applied. Yoga poses and knee moves are left out (no reps / load).
 days.csv      one row per day: steps, step grade (vest boost), vest minutes, training minutes, points, grade.
-sessions.csv  one row per activity: workout, minutes, HR, sets, reps, volume (reps x lb), top weight.
+sessions.csv  one row per activity: workout, minutes, HR, sets, reps, volume (reps x lb), top weight, Z2 minutes.
 """
 import csv, datetime as dt, os, sys
 
@@ -40,6 +40,16 @@ def watch_sets(x):
     return out
 
 
+def z2_min(x):
+    """Minutes in Z2 (HR 113-132, nightly ZONES) for one session; '' when the file has no heart rate."""
+    try:
+        recs = x["coach"]["recs"] if x["coach"] else nr.read_fit(os.path.join(ir.FIT, x["r"]["file"]))[1]
+        z = nr.zone_split(recs)
+        return round(z[1] / 60, 1) if sum(z) else ""
+    except Exception:
+        return ""
+
+
 def export(rows=None, hist=None):
     rows = rows if rows is not None else ir.load()
     hist = hist if hist is not None else nr.steps_history()
@@ -60,7 +70,8 @@ def export(rows=None, hist=None):
                              max_hr=round(x["r"]["maxhr"]) if x["r"]["maxhr"] else "", miles=round(x["r"]["mi"], 2) if x["r"]["mi"] >= 0.05 else "",
                              sets=len(ls), reps=sum(int(l["reps"]) for l in work),
                              volume_lb=round(sum(int(l["reps"]) * float(l["weight_lb"]) for l in work if l["weight_lb"])),
-                             top_lb=max((float(l["weight_lb"]) for l in ls if l["weight_lb"]), default="")))
+                             top_lb=max((float(l["weight_lb"]) for l in ls if l["weight_lb"]), default=""),
+                             z2_min=z2_min(x)))
         pts = nr.day_points(ss)
         p = sum(v for k, v in pts)
         st = hist.get(d)
