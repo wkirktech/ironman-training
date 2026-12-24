@@ -25,6 +25,31 @@ def main():
     with open(LOG, "w", encoding="utf-8") as f:
         f.write("\n".join(old + [line]) + "\n")
     print(line)
+    login_alert(status, t0.date())
+
+
+ALERT = os.path.join(os.path.dirname(HERE), "data", "garmin_login_alert.txt")
+
+
+def login_alert(status, today):
+    """Backup for an expired Garmin login (user 12-24): a scheduled task can't log in again (password + 2FA are the
+    user's to type), so it posts ONE Discord warning a day to #ironman-progress while the login is broken."""
+    if "not logged in" not in status:
+        if os.path.exists(ALERT):
+            os.remove(ALERT)   # working again: the next break alerts at once
+        return
+    if os.path.exists(ALERT) and open(ALERT).read().strip() == today.isoformat():
+        return   # already warned today
+    try:
+        import ironman_report as ir
+        sys.path.insert(0, ir.DV)
+        import discord_voice as dv
+        dv.post("⚠️ **Garmin login expired**: steps, workouts and the phone widgets stop updating until you log in again.\n"
+                "On the PC run: `python scripts/garmin_sync.py login` (in ironman-training), then type your Garmin email, password and 2FA code.",
+                channel="ironman-progress")
+        open(ALERT, "w").write(today.isoformat())
+    except Exception as e:
+        print("login alert not sent:", type(e).__name__, e)
 
 
 if __name__ == "__main__":
