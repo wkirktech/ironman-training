@@ -1,0 +1,27 @@
+{
+ "harness": "2.0",
+ "platform": "android",
+ "name": "Iron Coach",
+ "prompt": "Iron Coach training dashboard widget for my phone, like the trading widget: important metrics first (week points vs target and pace, training minutes, streak, steps, grip and bands, race countdown), live from my PC, tap opens the full dashboard. Change: remove the Training, Zone 2 and Grip tiles; keep Streak, Steps and Race, and add grip strength (right/left lb) as a 4th smaller tile; tiles small, not stretched. Change: in the empty space at the bottom, show how many minutes I have until 10k, 15k steps, like my Garmin watch and Discord channel.",
+ "look": {
+  "level": 3,
+  "style": "Points level",
+  "move": "level",
+  "idea": "Week points vs target, and am I on pace",
+  "hero": "17 of 20 pts over a level bar with a pace tick",
+  "archetype": "level",
+  "palette": "Matrix green on black: black ground, pale green ink, neon green accent and fill",
+  "type": "default, hero 34/28 Bold, words 15, tiles 13 over 17"
+ },
+ "hosts": [
+  "YOUR-PC.YOUR-TAILNET.ts.net"
+ ],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
+  }
+ ]
+}

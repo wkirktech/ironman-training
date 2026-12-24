@@ -1,0 +1,5 @@
+{"harness": "2.0", "platform": "android", "name": "Month", "prompt": "a month calendar view on my phone, a macro view that doesn't show the details unless I tap the day, each day colored for work or personal things. Change: back to my personal and work calendar, but keep the new touches: planned workouts outlined, a refresh button, a line of what's coming, and make it fit under Iron Coach.",
+ "look": {"level": 3, "style": "Month keys", "move": "keys", "idea": "which days are busy, and when I train", "hero": "the month of day keys with a personal and a work lane, outlined when a workout is planned", "archetype": "board", "palette": "Matrix green on black, teal for work", "type": "default, 20 Bold month, 13 day numbers, 15 Bold count"},
+ "hosts": ["www.google.com"],
+ "connector": {"name": "Google Calendar", "tools": ["list_calendars", "list_events"]},
+ "updates": [{"kind": "poll", "origin": "inferred", "minutes": 30}, {"kind": "clock", "origin": "inferred", "every": 1440}]}
