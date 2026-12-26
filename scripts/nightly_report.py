@@ -83,10 +83,12 @@ BX = [("Slant-Board Squat", 0), ("Hip Thrust", 0), ("SL Deadlift", 0), ("Leg Ext
       ("KB Tib Raise", 0), ("KB Foot March", 0), ("KB Windmill", 2), ("KB Circles", 2), ("KB Overhead March", 2),
       ("KB Side Dip", 2), ("DB Curl + Press", 1), ("Mtn Climber Push-ups", 1), ("Arnold Press", 1), ("Commandos", 1),
       ("DB Hammer Curls", 1), ("SA KB Step-ups", 4), ("SA KB Bulgarian Split", 4), ("Single Leg Box Dips", 4),
-      ("Pike Crawl + Taps", 4), ("Incline Push-ups", 4), ("Burpee Box Jumps", 4)]
+      ("Pike Crawl + Taps", 4), ("Incline Push-ups", 4), ("Burpee Box Jumps", 4), ("KB Challenge 1", 5),
+      ("KB Sumo Squats", 5), ("Russian KB Swings", 5), ("Goblet Reverse Lunges", 5), ("Alt KB Snatches", 5), ("Push-ups", 5)]
 BX_MODE = 20
 BX_FULL = {"CoC Gripper 1.5": 6, "KB Tib Raise": 6, "KB Foot March": 6, "KB Windmill": 6, "KB Circles": 6,
-           "KB Overhead March": 6, "KB Side Dip": 6, "SA KB Step-ups": 6, "SA KB Bulgarian Split": 6}   # entries for a finished move (per-hand moves log right and left); others 3
+           "KB Overhead March": 6, "KB Side Dip": 6, "SA KB Step-ups": 6, "SA KB Bulgarian Split": 6,
+           "KB Challenge 1": 1}   # challenge: one entry per finished round (hold_s = round seconds)   # entries for a finished move (per-hand moves log right and left); others 3
 GRIP_CSV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "grip_tests.csv")
 
 
