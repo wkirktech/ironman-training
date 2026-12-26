@@ -79,9 +79,10 @@ BX = [("Slant-Board Squat", 0), ("Hip Thrust", 0), ("SL Deadlift", 0), ("Leg Ext
       ("Hip Abductor", 0), ("Hip Adductor", 0), ("Pistol Squat", 0), ("BOSU Pistol Squat", 0), ("Side Leg Raise", 0),
       ("Pull-ups", 1), ("Weighted Pull-ups", 1), ("Dips", 1), ("Rope Dips", 1), ("Ab Slider", 2), ("Back Extension", 2),
       ("Weighted Back Ext", 2), ("Grip Test", 3), ("CoC Gripper 1.5", 3), ("Wrist Roller", 3), ("Rope Pull-ups", 3),
-      ("Rope Hang", 3), ("Deep Push-ups", 1), ("Weighted Calf Raise", 0), ("Leg Raises", 2)]
+      ("Rope Hang", 3), ("Deep Push-ups", 1), ("Weighted Calf Raise", 0), ("Hanging Leg Raises", 2),
+      ("KB Tib Raise", 0)]
 BX_MODE = 20
-BX_FULL = {"CoC Gripper 1.5": 6}   # entries for a finished move (per-hand moves log right and left); others 3
+BX_FULL = {"CoC Gripper 1.5": 6, "KB Tib Raise": 6}   # entries for a finished move (per-hand moves log right and left); others 3
 GRIP_CSV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "grip_tests.csv")
 
 
