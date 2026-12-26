@@ -562,7 +562,7 @@ def cardio_pts(mins):
     return int(min(mins, 60) // 10) + int(max(0, mins - 60) // 20)
 
 
-def forge_points(groups):
+def forge_points(groups, detail=None):
     """{"Forge": n, "Plyo box": n, "KB Challenge": n, "Grip": n} from the day's pooled Forge set groups.
     Weighted move: 1 per finished move (all sets; repeats count). Bodyweight move in FORGE_REPS: total reps // threshold,
     other bodyweight moves 1 per finished move. Plyo box: 1 per finished move, 4 per 6 (full section). Challenge: 4 x rounds/total.
@@ -571,32 +571,44 @@ def forge_points(groups):
     by_name = {m[0]: m for m in BX}
     out = {"Forge": 0, "Plyo box": 0, "KB Challenge": 0, "Grip": 0}
     plyo = grip = 0
+    det = {"Forge": [], "Plyo box": [], "KB Challenge": [], "Grip": []}
     for nm, ss_ in groups.items():
         part, _, move = nm.partition(": ")
         if part not in ("Forge", "Grip") or move not in by_name:
             continue
         done = len(ss_) // BX_FULL.get(move, 3)   # finished moves
         reps = sum(s.get("set_reps") or 0 for s in ss_)
+        full = BX_FULL.get(move, 3)
+        sets_note = "" if len(ss_) % full == 0 else f" ({len(ss_) % full}/{full} sets)"
         if move in CHAL_ROUNDS:
-            out["KB Challenge"] += CHAL_FULL.get(move, CHAL_PTS) * len(ss_) // CHAL_ROUNDS[move]
+            p_ = CHAL_FULL.get(move, CHAL_PTS) * len(ss_) // CHAL_ROUNDS[move]
+            out["KB Challenge"] += p_
+            det["KB Challenge"].append(f"{move} {p_} ({len(ss_)}/{CHAL_ROUNDS[move]} rounds)")
         elif sec[move] == 5:
             continue
         elif sec[move] == 3:
             grip += done
         elif sec[move] == 4:
             plyo += done
-        elif move in FORGE_REPS:
-            out["Forge"] += reps // FORGE_REPS[move]
-        elif move == "Weighted Calf Raise" and not any(s.get("set_weight") for s in ss_):
-            out["Forge"] += reps // CALF_BW_REPS
+        elif move in FORGE_REPS or (move == "Weighted Calf Raise" and not any(s.get("set_weight") for s in ss_)):
+            need = FORGE_REPS.get(move, CALF_BW_REPS)
+            out["Forge"] += reps // need
+            det["Forge"].append(f"{move} {reps // need} ({reps} reps)" if reps >= need else f"{move} 0 ({reps}/{need} reps)")
         else:
             out["Forge"] += done
+            det["Forge"].append(f"{move} {done}{sets_note}")
     out["Plyo box"] = PLYO_PTS * (plyo // 6) + min(PLYO_PTS, plyo % 6)
     out["Grip"] = grip // GRIP_PER_PT
+    if plyo:
+        det["Plyo box"].append(f"{plyo} move{'s' if plyo > 1 else ''}" + (f", {6 - plyo % 6} more for the full box" if plyo % 6 else ""))
+    if grip:
+        det["Grip"].append(f"{grip} move{'s' if grip > 1 else ''}, {GRIP_PER_PT - grip % GRIP_PER_PT} more = +1")
+    if detail is not None:
+        detail.update({k: v for k, v in det.items() if v})
     return {k: v for k, v in out.items() if v}
 
 
-def day_points(ss):
+def day_points(ss, detail=None):
     """[(item, points)] for one day; each item counts once. Only complete work scores."""
     items, names, cardio_min, forge = {}, {}, [0.0], {}
     for x in ss:
@@ -632,7 +644,11 @@ def day_points(ss):
     if cardio:   # minutes points go on the first cardio session's name
         for n in cardio:
             items.pop(n, None)
-        items[cardio[0] if len(set(cardio)) == 1 else "Cardio"] = cardio_pts(cardio_min[0])
+        key, m_ = cardio[0] if len(set(cardio)) == 1 else "Cardio", cardio_min[0]
+        items[key] = cardio_pts(m_)
+        if detail is not None:
+            nxt = (int(m_ // 10) + 1) * 10 if m_ < 60 else 60 + (int((m_ - 60) // 20) + 1) * 20
+            detail[key] = [f"{m_:.0f} min, {nxt:.0f} min = +1"]
     for lst in ("Bands A", "Bands B"):
         need = len(HOME[7 if lst == "Bands A" else 8][1])
         if len(names.get(lst, ())) >= need - 1:   # bands A and B each score (user 12-12)
@@ -641,9 +657,19 @@ def day_points(ss):
         items["Run Drills"] = 1
     if knee_done(ss):
         items["Knee night"] = 1
-    items.update(forge_points(forge))
+    items.update(forge_points(forge, detail))
     bonus = ("Cadence 80+ rpm", "Run cadence 160+", "Easy Z2")
     return sorted([(k, v) for k, v in items.items() if v], key=lambda kv: kv[0] in bonus)
+
+
+def points_rows(pts_items, detail, steps, sp):
+    """[(item, pts, note)] for the breakdown: earned items, items with progress but 0 pts yet (e.g. 2 grip moves), then steps."""
+    have = dict(pts_items)
+    rows = [(k, v, ", ".join(detail.get(k, []))) for k, v in pts_items] + [(k, 0, ", ".join(d)) for k, d in detail.items() if k not in have]
+    if steps is not None:
+        nxt = next(t for t in (7500, 10000) + tuple(range(15000, 200001, 5000)) if steps < t)
+        rows.append(("Steps", sp, f"{steps:,}, {nxt / 1000:g}k = +{2 if nxt == 10000 else 1}"))
+    return rows
 
 
 def pt_grade(p):
@@ -686,7 +712,8 @@ def build(rows, day, hist):
         d += dt.timedelta(days=1)
     steps = hist.get(day)
     days_left = (ir.RACE - day).days
-    pts_items = day_points(today)
+    pts_detail = {}
+    pts_items = day_points(today, pts_detail)
     pts = sum(v for k, v in pts_items)
     week_pts, d = 0, a
     while d <= day:
@@ -718,10 +745,11 @@ def build(rows, day, hist):
              + pace_bar("Training points", week_pts, week_target, a, b, day)
              + pace_bar("Training", week_min, target, a, b, day, " min") + "</div>")
 
-    h.append(f"<div class='card' style='margin-top:12px'><b>Training points: {pts}</b> ({pt_grade(pts).replace('<', '&lt;')}) &middot; "
-             + (" + ".join(f"{k} {v}" for k, v in pts_items) or "none yet")
-             + f"<div class='sub'>Grades: C 3, B 5, A 7, A+ 9, A+++ 11. "
-               "Gym lift 4, home strength 3, cardio 1 per 10 min incl. jogs inside walks (max 6) +1 bike 80+ rpm avg +1 run 160+ spm avg +1 half the time in Z2, yoga 2, bands A 1, bands B 1, run drills 1, knee night 1.</div></div>")
+    rows_ = points_rows(pts_items, pts_detail, steps, sc["sp"])
+    h.append(f"<div class='card' style='margin-top:12px'><b>Points: {sc['score']} / {d_tgt}</b> "
+             f"<span class='sub'>{sc['tp']} training + {sc['sp']} steps</span><table>"
+             + "".join(f"<tr><td>{k}</td><td style='text-align:right'><b>{v}</b></td><td class='sub'>{n}</td></tr>" for k, v, n in rows_)
+             + "</table><div class='sub'>Full table: plans/points-table.html</div></div>")
     h.append("<h2>Today</h2>")
     summary, flags = [], []
     if not today:
@@ -812,8 +840,9 @@ def build(rows, day, hist):
             if nxt:
                 line += f" · next: {nxt // 1000}k = {grade(nxt, vm).split(' ')[0]}"
         msg.append(line)
-    msg.append(f"**Day score:** {sc['score']}/{d_tgt} = {sc['tp']} training + {sc['sp']} steps" + (" · day hit" if d_tgt and sc['score'] >= d_tgt else ""))
-    msg.append(f"**Training:** {pts} pts = " + (" · ".join(f"{k} {v}" for k, v in pts_items) or "none"))
+    msg.append(f"**Points: {sc['score']} / {d_tgt}**" + (" · day hit" if d_tgt and sc['score'] >= d_tgt else f" · {d_tgt - sc['score']} to go")
+               + f" ({sc['tp']} training + {sc['sp']} steps)")
+    msg += [f"> {k} **{v}**" + (f" · {n}" if n else "") for k, v, n in points_rows(pts_items, pts_detail, steps, sc["sp"])]
     msg.append(f"**Week score:** {wk_sc} / {s_tgt} ({pace(wk_sc, s_tgt, a, b, day, s_exp)[0]}) · {wk_hit} of {(day - a).days + 1} days hit · stretch {s_str}")
     msg.append(f"**{label}:** {week_pts} / {week_target} pts ({pace(week_pts, week_target, a, b, day)[0]}) · "
                f"{fmt_min(week_min)} of {fmt_min(target)} training ({pace(week_min, target, a, b, day)[0]})")
