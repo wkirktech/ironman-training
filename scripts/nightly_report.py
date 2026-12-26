@@ -548,7 +548,7 @@ PT_GRADES = [(14, "A+++"), (10, "A+"), (7, "A"), (5, "B"), (3, "C")]
 
 
 # Points v2 (user 12-26): Forge work earns real points, no daily cap. Reps are summed over the day.
-FORGE_REPS = {"Pull-ups": 15, "Deep Push-ups": 40, "Push-ups": 50, "Pistol Squat": 15, "BOSU Pistol Squat": 15,
+FORGE_REPS = {"Pull-ups": 15, "Deep Push-ups": 40, "Push-ups": 50, "Pistol Squat": 8, "BOSU Pistol Squat": 8,
               "Side Leg Raise": 24, "Dips": 30, "Rope Dips": 15, "Hanging Leg Raises": 30, "Ab Slider": 24,
               "Back Extension": 30, "Mtn Climber Push-ups": 20, "Commandos": 30}   # reps for 1 pt (per leg/side where the move says so); 2x = 2 pts
 CALF_BW_REPS = 40         # Weighted Calf Raise done at 0 lb: 40 reps per calf = 1 pt
