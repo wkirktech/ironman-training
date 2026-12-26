@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Points table</title>
+<meta name="claude:search" content="A printable one-page reference of how training points are scored: daily targets, day grades, strength moves, kettlebell challenges, grip work, cardio and steps. Black and white tables in a crisp Swiss timetable style with red highlights, laid out in two columns for printing. Also called a scoring sheet or points cheat sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--grey:light-dark(#6b6b6b,#a0a0a0);--rule:light-dark(#d9d9d9,#333);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:28px max(16px,4vw) 40px;border-top:10px solid var(--ink)}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 4px}
+.sub{color:var(--grey);margin:0 0 22px}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 32px;margin-bottom:26px}
+.big{display:flex;gap:22px;flex-wrap:wrap}
+.big div{display:flex;flex-direction:column}
+.big b{font-stretch:112%;font-weight:800;font-size:44px;line-height:1}
+.big span{color:var(--grey);font-size:13px}
+.big .r b{color:var(--red)}
+.grades{display:flex;flex-wrap:wrap;gap:6px}
+.grades span{border:2px solid var(--ink);padding:4px 8px;font-weight:700;font-size:14px}
+.grades span.a{background:var(--ink);color:var(--bg)}
+.cols{columns:2 420px;column-gap:36px}
+section{break-inside:avoid;margin:0 0 22px}
+h2{font-stretch:112%;font-weight:800;font-size:19px;margin:0 0 6px;padding-top:6px;border-top:3px solid var(--ink)}
+table{width:100%;border-collapse:collapse}
+td{padding:5px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td:last-child{text-align:right;font-weight:700;padding-left:12px;white-space:nowrap}
+td small{display:block;font-weight:400;color:var(--grey);font-size:13px}
+.r{color:var(--red)}
+.note{color:var(--grey);font-size:13px;margin:6px 0 0}
+@media print{:root{color-scheme:light}main{padding:0;border-top-width:6px;max-width:none}body{font-size:11.5px}h1{font-size:30px}.big b{font-size:30px}h2{font-size:14px}td{padding:2.5px 0}.cols{columns:2;column-gap:24px}section{margin-bottom:12px}@page{margin:12mm}}
+</style>
+</head>
+<body>
+<main>
+<h1>Points table</h1>
+<p class="sub">Day score = training points + step points. Rep counts shown earn 1 point; reps add up over the whole day, and double the reps = double the points. Updated Dec 26, 2026.</p>
+
+<div class="top">
+  <div>
+    <h2>Daily target</h2>
+    <div class="big">
+      <div><b>10</b><span>Mon–Fri</span></div>
+      <div><b>8</b><span>Saturday</span></div>
+      <div class="r"><b>7</b><span>Sunday</span></div>
+      <div><b>8 / 6</b><span>Easy weeks: weekday / weekend</span></div>
+    </div>
+  </div>
+  <div>
+    <h2>Day grade (score vs target)</h2>
+    <div class="grades">
+      <span>C 70%</span><span>B 85%</span><span class="a">A 100%</span><span>A+ 130%</span><span>A++ 160%</span><span>A+++ 200%</span>
+    </div>
+    <p class="note">A = target hit. Week target is the sum of the days: 65 in a normal week.</p>
+  </div>
+</div>
+
+<div class="cols" id="cols"></div>
+</main>
+<script>
+{
+const S = [
+  ["Iron Coach", [
+    ["Lift day (D1–D4)", "a made max test counts", "6"],
+    ["Home A Vest, Home A BW, Home B, Home B2", "80% of the moves done", "3"],
+    ["Yoga", "20+ min or 48+ poses", "2"],
+    ["Bands A · Bands B", "each", "1"],
+    ["Run Drills", "", "1"],
+    ["Knee night", "", "1"]]],
+  ["Cardio: bike, indoor bike, treadmill, run, swim", [
+    ["First hour", "all cardio added together", "1 per 10 min"],
+    ["After the first hour", "no cap · 3 h ride = 12", "1 per 20 min"],
+    ["Bike cadence 80+ rpm", "", "+1"],
+    ["Run cadence 160+ spm", "", "+1"],
+    ["Easy Z2 half the time or more", "", "+1"],
+    ["Jogging inside a walk", "140+ steps/min", "cardio minutes"]]],
+  ["Steps", [
+    ["7,500", "", "1"],
+    ["10,000", "", "3"],
+    ["15,000", "", "4"],
+    ["20,000", "", "5"],
+    ["Every 5,000 more", "no cap · walks score only by steps", "+1"]]],
+  ["Forge: Lower", [
+    ["Slant-Board Squat, Hip Thrust, SL Deadlift, Leg Extension, Leg Curl, Hip Abductor, Hip Adductor, KB Tib Raise, KB Foot March", "weighted", "1 per move"],
+    ["Weighted Calf Raise", "at 0 lb: 40 reps per calf = 1", "1 per move"],
+    ["Pistol Squat", "3 × 6", "18 / leg"],
+    ["BOSU Pistol Squat", "3 × 5", "15 / leg"],
+    ["Side Leg Raise", "3 × 8", "24 / side"]]],
+  ["Forge: Upper", [
+    ["Weighted Pull-ups, DB Curl + Press, Arnold Press, DB Hammer Curls", "weighted", "1 per move"],
+    ["Pull-ups", "", "15 reps"],
+    ["Rope Dips", "", "15 reps"],
+    ["Dips", "", "30 reps"],
+    ["Deep Push-ups", "", "40 reps"],
+    ["Mountain Climber Push-ups", "trial", "20 reps"],
+    ["Commandos", "trial", "30 reps"]]],
+  ["Forge: Core", [
+    ["Weighted Back Ext, KB Windmill, KB Circles, KB Overhead March, KB Side Dip", "weighted", "1 per move"],
+    ["Ab Slider", "3 × 8", "24 reps"],
+    ["Back Extension", "", "30 reps"],
+    ["Hanging Leg Raises", "3 × 10", "30 reps"]]],
+  ["Forge: Plyo Box", [
+    ["Step-ups, Bulgarian Split, Box Dips, Pike Crawl, Incline Push-ups, Burpee Box Jumps", "1 per finished move", "up to 4"]]],
+  ["Forge: KB Challenges", [
+    ["KB Challenge 1", "2 per round", "4"],
+    ["KB Challenge 2", "1 per round", "4"],
+    ["KB Challenge 3", "partial by rounds, of 5", "6"]]],
+  ["Grip", [
+    ["Gripper, Wrist Roller, Rope Pull-ups, Rope Hang", "finished grip moves", ""],
+    ["3 moves", "", "1"],
+    ["6 moves", "", "2"],
+    ["9 moves", "+1 per 3 more", "3"]]]
+];
+const esc = s => s.replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+document.getElementById("cols").innerHTML = S.map(([h, rows]) =>
+  `<section><h2>${esc(h)}</h2><table>${rows.map(([a, b, c]) =>
+    `<tr><td>${esc(a)}${b ? `<small>${esc(b)}</small>` : ""}</td><td>${esc(c)}</td></tr>`).join("")}</table></section>`).join("");
+}
+</script>
+</body>
+</html>
