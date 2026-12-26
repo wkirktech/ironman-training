@@ -26,7 +26,7 @@ HABITS = [("Strength", lambda ss, p, st: any(x["kind"] == "strength" for x in ss
 
 
 def week_grade(ratio):
-    """Same scale as the day grade (day_score.GRADE_RATIOS): C 70% ... A 100% ... A++ 140%, A+++ 160%."""
+    """Same scale as the day grade (day_score.GRADE_RATIOS): C 70% ... A 100%, A+ 130%, A++ 160%, A+++ 200% (points v2 12-26)."""
     import day_score as ds
     return ds.ratio_grade(ratio)
 

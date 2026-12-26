@@ -676,7 +676,7 @@ function gauge(v, target) {   // a half dial: this week's Zone 2 minutes against
 }
 function quads(days, sx) {
   const w = S.week, E = S.engine || {}, pts = days.reduce((a, d) => a + d.pts, 0), act = days.filter(d => d.pts > 0).length, mins = sx.filter(s => s.cat !== "walk" || $("#type").value === "walk").reduce((a, s) => a + (s.minutes || 0), 0);
-  const avgP = days.length ? pts / days.length : 0, grade = [[11, "A+++"], [9, "A+"], [7, "A"], [5, "B"], [3, "C"]].find(g => avgP >= g[0])?.[1] || "<C";
+  const avgP = days.length ? pts / days.length : 0, grade = [[14, "A+++"], [10, "A+"], [7, "A"], [5, "B"], [3, "C"]].find(g => avgP >= g[0])?.[1] || "<C";
   $("#qrange").innerHTML = cell("Points", pts, `${act} of ${days.length} days`) + cell("Avg grade", grade, `${avgP.toFixed(1)} pts / day`) + cell("Time", hm(mins), "in the selected type") + cell("Sessions", sx.length, sx.length ? `${(sx.length / Math.max(1, days.length / 7)).toFixed(1)} a week` : "");
   const L = D.lifts, anyTest = Object.values(L).some(x => x.test);
   $("#qsnote").textContent = Object.values(L).every(x => x.test && x.test.by === "watch") ? "" : "~ = estimate until the watch max test";

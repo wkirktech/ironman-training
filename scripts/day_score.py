@@ -14,7 +14,6 @@ Backups: git tag pre-rebalance-2026-12-24 (before this), pre-day-score-2026-12-2
 import datetime as dt
 
 STEP_TIERS = [(30000, "A+++"), (25000, "A++"), (20000, "A+"), (15000, "A"), (10000, "B"), (7500, "C")]
-STEP_PER_PT, STEP_CAP, BONUS_EVERY, BONUS_MAX = 2500, 4, 5000, 30000
 WEEKDAY_TARGET, WEEKEND_TARGET, SUNDAY_TARGET, STRETCH = 10, 8, 7, 1.25   # points v2 12-26: Sat 8, Sun 7 (light day; was 6/6)
 EASY_WEEKDAY, EASY_WEEKEND = 8, 6   # easy weekend 5 -> 6 (12-26)          # plan weeks whose label says max tests / dead / easy
 GRADE_RATIOS = [(2.0, "A+++"), (1.6, "A++"), (1.3, "A+"), (1.0, "A"), (0.85, "B"), (0.7, "C")]
