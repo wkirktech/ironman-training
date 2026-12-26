@@ -544,12 +544,55 @@ def strength_cell(x):
 
 
 # ---------- training points (trial, user 12-12) ----------
-PT_GRADES = [(11, "A+++"), (9, "A+"), (7, "A"), (5, "B"), (3, "C")]
+PT_GRADES = [(14, "A+++"), (10, "A+"), (7, "A"), (5, "B"), (3, "C")]
+
+
+# Points v2 (user 12-26): Forge work earns real points, no daily cap. Reps are summed over the day.
+FORGE_REPS = {"Pull-ups": 15, "Deep Push-ups": 40, "Push-ups": 50, "Pistol Squat": 15, "BOSU Pistol Squat": 15,
+              "Side Leg Raise": 30, "Dips": 30, "Rope Dips": 15, "Hanging Leg Raises": 30, "Ab Slider": 30,
+              "Back Extension": 30, "Mtn Climber Push-ups": 20, "Commandos": 30}   # reps for 1 pt (per leg/side where the move says so); 2x = 2 pts
+CALF_BW_REPS = 40         # Weighted Calf Raise done at 0 lb: 40 reps per calf = 1 pt
+CHAL_ROUNDS = {"KB Challenge 1": 2, "KB Challenge 2": 4, "KB Challenge 3": 5}
+CHAL_PTS, PLYO_PTS, GRIP_PER_PT = 4, 4, 3   # full challenge 4 (partial by rounds); Plyo 1 per move up to 4; 3 grip moves = 1 pt
+
+
+def forge_points(groups):
+    """{"Forge": n, "Plyo box": n, "KB Challenge": n, "Grip": n} from the day's pooled Forge set groups.
+    Weighted move: 1 per finished move (all sets; repeats count). Bodyweight move in FORGE_REPS: total reps // threshold,
+    other bodyweight moves 1 per finished move. Plyo box: 1 per finished move, 4 per 6 (full section). Challenge: 4 x rounds/total.
+    Grip: 1 per 3 finished grip moves. Challenge moves (hidden) and the grip test score nothing on their own."""
+    sec = {nm: sc for nm, sc in BX}
+    by_name = {m[0]: m for m in BX}
+    out = {"Forge": 0, "Plyo box": 0, "KB Challenge": 0, "Grip": 0}
+    plyo = grip = 0
+    for nm, ss_ in groups.items():
+        part, _, move = nm.partition(": ")
+        if part not in ("Forge", "Grip") or move not in by_name:
+            continue
+        done = len(ss_) // BX_FULL.get(move, 3)   # finished moves
+        reps = sum(s.get("set_reps") or 0 for s in ss_)
+        if move in CHAL_ROUNDS:
+            out["KB Challenge"] += CHAL_PTS * len(ss_) // CHAL_ROUNDS[move]
+        elif sec[move] == 5:
+            continue
+        elif sec[move] == 3:
+            grip += done
+        elif sec[move] == 4:
+            plyo += done
+        elif move in FORGE_REPS:
+            out["Forge"] += reps // FORGE_REPS[move]
+        elif move == "Weighted Calf Raise" and not any(s.get("set_weight") for s in ss_):
+            out["Forge"] += reps // CALF_BW_REPS
+        else:
+            out["Forge"] += done
+    out["Plyo box"] = PLYO_PTS * (plyo // 6) + min(PLYO_PTS, plyo % 6)
+    out["Grip"] = grip // GRIP_PER_PT
+    return {k: v for k, v in out.items() if v}
 
 
 def day_points(ss):
     """[(item, points)] for one day; each item counts once. Only complete work scores."""
-    items, names, cardio_min = {}, {}, [0.0]
+    items, names, cardio_min, forge = {}, {}, [0.0], {}
     for x in ss:
         c, k = x["coach"], x["kind"]
         lines = set_lines(c) if c and c["sets"] else []
@@ -558,13 +601,9 @@ def day_points(ss):
         if k == "strength" and c and c["session_mode"] == 0 and any(s["set_kind"] == 1 or (s["set_kind"] == 22 and s["set_reps"])
                                                                      for s in c["sets"]):   # a made max test counts as the lift
             items[x["name"]] = 4
-        elif k == "strength" and c and c["session_mode"] == BX_MODE:
-            # Bonus 1 + Grip 1 (user 12-23), each for a move finished (all its sets); the grip test alone scores nothing
-            _, groups = set_groups(c)
-            for nm, ss_ in groups.items():
-                part, _, move = nm.partition(": ")
-                if part in ("Forge", "Grip") and len(ss_) >= BX_FULL.get(move, 3):
-                    items[part] = 1
+        elif k == "strength" and c and c["session_mode"] == BX_MODE:   # Forge: pooled over the day, scored after the loop
+            for nm, ss_ in set_groups(c)[1].items():
+                forge.setdefault(nm, []).extend(ss_)
         elif k == "strength" and c and c["session_mode"] in (2, 3, 4, 10):
             if len(lines) >= 0.8 * len(HOME[c["session_mode"]][1]):
                 items[x["name"]] = 3
@@ -596,6 +635,7 @@ def day_points(ss):
         items["Run Drills"] = 1
     if knee_done(ss):
         items["Knee night"] = 1
+    items.update(forge_points(forge))
     bonus = ("Cadence 80+ rpm", "Run cadence 160+", "Easy Z2")
     return sorted([(k, v) for k, v in items.items() if v], key=lambda kv: kv[0] in bonus)
 

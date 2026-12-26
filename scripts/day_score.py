@@ -4,7 +4,7 @@
     step points = 1 per 2,500 steps up to 4 at 10k, then +1 per 5k up to 30k (max 8)   (rebalance 12-24)
     daily target = 10 Mon-Fri, 6 Sat-Sun; 8 / 5 in easy weeks (max tests, dead weeks); 0 in a paused (sick) week
     week target = the sum of the daily targets; stretch = +25%
-    day grade = day score vs its target: C 70%, B 85%, A 100%, A+ 120%, A++ 140%, A+++ 160%
+    day grade = day score vs its target: C 70%, B 85%, A 100%, A+ 130%, A++ 160%, A+++ 200% (points v2 12-26; was 120/140/160)
 
 Step grade (rebalance 12-24, user: 10k should be a solid B, big days highly rewarded):
     C 7.5k, B 10k, A 15k, A+ 20k, A++ 25k, A+++ 30k. Same tiers in the watch's Steps.mc and the widget.
@@ -17,7 +17,7 @@ STEP_TIERS = [(30000, "A+++"), (25000, "A++"), (20000, "A+"), (15000, "A"), (100
 STEP_PER_PT, STEP_CAP, BONUS_EVERY, BONUS_MAX = 2500, 4, 5000, 30000
 WEEKDAY_TARGET, WEEKEND_TARGET, STRETCH = 10, 6, 1.25
 EASY_WEEKDAY, EASY_WEEKEND = 8, 5          # plan weeks whose label says max tests / dead / easy
-GRADE_RATIOS = [(1.6, "A+++"), (1.4, "A++"), (1.2, "A+"), (1.0, "A"), (0.85, "B"), (0.7, "C")]
+GRADE_RATIOS = [(2.0, "A+++"), (1.6, "A++"), (1.3, "A+"), (1.0, "A"), (0.85, "B"), (0.7, "C")]
 
 
 def step_pts(steps):
