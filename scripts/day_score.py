@@ -2,7 +2,7 @@
 
     day score = training points (nightly_report.day_points) + step points
     step points = 1 per 2,500 steps up to 4 at 10k, then +1 per 5k up to 30k (max 8)   (rebalance 12-24)
-    daily target = 10 Mon-Fri, 8 Sat-Sun (was 6 until 12-26); 8 / 5 in easy weeks (max tests, dead weeks); 0 in a paused (sick) week
+    daily target = 10 Mon-Fri, 8 Sat, 7 Sun (was 6/6 until 12-26); 8 / 6 in easy weeks (max tests, dead weeks); 0 in a paused (sick) week
     week target = the sum of the daily targets; stretch = +25%
     day grade = day score vs its target: C 70%, B 85%, A 100%, A+ 130%, A++ 160%, A+++ 200% (points v2 12-26; was 120/140/160)
 
@@ -15,8 +15,8 @@ import datetime as dt
 
 STEP_TIERS = [(30000, "A+++"), (25000, "A++"), (20000, "A+"), (15000, "A"), (10000, "B"), (7500, "C")]
 STEP_PER_PT, STEP_CAP, BONUS_EVERY, BONUS_MAX = 2500, 4, 5000, 30000
-WEEKDAY_TARGET, WEEKEND_TARGET, STRETCH = 10, 8, 1.25   # weekend 6 -> 8 (points v2 12-26)
-EASY_WEEKDAY, EASY_WEEKEND = 8, 5          # plan weeks whose label says max tests / dead / easy
+WEEKDAY_TARGET, WEEKEND_TARGET, SUNDAY_TARGET, STRETCH = 10, 8, 7, 1.25   # points v2 12-26: Sat 8, Sun 7 (light day; was 6/6)
+EASY_WEEKDAY, EASY_WEEKEND = 8, 6   # easy weekend 5 -> 6 (12-26)          # plan weeks whose label says max tests / dead / easy
 GRADE_RATIOS = [(2.0, "A+++"), (1.6, "A++"), (1.3, "A+"), (1.0, "A"), (0.85, "B"), (0.7, "C")]
 
 
@@ -39,7 +39,7 @@ def day_target(day, label=""):
     wkend = day.weekday() >= 5
     if easy_week(label):
         return EASY_WEEKEND if wkend else EASY_WEEKDAY
-    return WEEKEND_TARGET if wkend else WEEKDAY_TARGET
+    return (SUNDAY_TARGET if day.weekday() == 6 else WEEKEND_TARGET) if wkend else WEEKDAY_TARGET
 
 
 def week_target(a, b, label=""):
