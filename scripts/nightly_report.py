@@ -553,6 +553,7 @@ FORGE_REPS = {"Pull-ups": 15, "Deep Push-ups": 40, "Push-ups": 50, "Pistol Squat
               "Back Extension": 30, "Mtn Climber Push-ups": 20, "Commandos": 30}   # reps for 1 pt (per leg/side where the move says so); 2x = 2 pts
 CALF_BW_REPS = 40         # Weighted Calf Raise done at 0 lb: 40 reps per calf = 1 pt
 CHAL_ROUNDS = {"KB Challenge 1": 2, "KB Challenge 2": 4, "KB Challenge 3": 5}
+CHAL_FULL = {"KB Challenge 3": 6}   # 35-min EMOM pays more (user 12-26); others CHAL_PTS
 CHAL_PTS, PLYO_PTS, GRIP_PER_PT = 4, 4, 3   # full challenge 4 (partial by rounds); Plyo 1 per move up to 4; 3 grip moves = 1 pt
 
 
@@ -572,7 +573,7 @@ def forge_points(groups):
         done = len(ss_) // BX_FULL.get(move, 3)   # finished moves
         reps = sum(s.get("set_reps") or 0 for s in ss_)
         if move in CHAL_ROUNDS:
-            out["KB Challenge"] += CHAL_PTS * len(ss_) // CHAL_ROUNDS[move]
+            out["KB Challenge"] += CHAL_FULL.get(move, CHAL_PTS) * len(ss_) // CHAL_ROUNDS[move]
         elif sec[move] == 5:
             continue
         elif sec[move] == 3:
@@ -600,7 +601,7 @@ def day_points(ss):
             names.setdefault(ln[0].split(":")[0] if ":" in ln[0] else "", set()).add(ln[0])
         if k == "strength" and c and c["session_mode"] == 0 and any(s["set_kind"] == 1 or (s["set_kind"] == 22 and s["set_reps"])
                                                                      for s in c["sets"]):   # a made max test counts as the lift
-            items[x["name"]] = 4
+            items[x["name"]] = 6   # points v2 12-26: was 4
         elif k == "strength" and c and c["session_mode"] == BX_MODE:   # Forge: pooled over the day, scored after the loop
             for nm, ss_ in set_groups(c)[1].items():
                 forge.setdefault(nm, []).extend(ss_)
