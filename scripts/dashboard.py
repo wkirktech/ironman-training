@@ -330,7 +330,7 @@ def summary(data=None):
                   score=s_now, score_target=s_tgt, score_stretch=s_str, score_expect=round(s_exp, 1),
                   score_pace=("rest" if not s_tgt else "stretch" if s_now >= s_str else "done" if s_now >= s_tgt else "ahead" if s_now >= s_exp * 1.15 and s_exp else "on track" if s_now >= s_exp else "behind"),
                   days_hit=sum(1 for x in wdays if x["target"] and x["score"] >= x["target"]), days_so_far=len(wdays), scores=wdays),
-        day=dict(pts=t.get("pts", 0), grade=t.get("g", ""), steps=t.get("steps"), mins=t.get("tm", 0), workouts=t.get("wk", ""),
+        day=dict(pts=t.get("pts", 0), grade=t.get("g", ""), steps=wdays[-1]["steps"] if wdays else t.get("steps"), mins=t.get("tm", 0), workouts=t.get("wk", ""),
                  **{k: wdays[-1][k] for k in ("tp", "sp", "score", "target", "dg")} if wdays else {}),
         streak=streak, steps7=round(sum(st7) / len(st7)) if st7 else None, steps7_hit=sum(1 for v in st7 if v >= STEP_GOAL),
         pts7=[dict(d=r.get("d", ""), pts=r.get("pts", 0)) for r in last7],
@@ -351,9 +351,11 @@ LIVE = os.path.join(ROOT, "data", "live_steps.json")
 ok_live = lambda v: isinstance(v, dict) and v.get("steps") is not None
 
 
-def live_steps(today, max_age=600):
+def live_steps(today, max_age=90):
     """Today's steps from Garmin Connect, as the watch last synced them (user 12-24: the widget shows minutes to 10k/15k
-    like the watch). Cached 10 min in data/live_steps.json, so phone refreshes don't hammer Garmin. None if offline."""
+    like the watch). Cached 90 s in data/live_steps.json, so phone refreshes don't hammer Garmin. None if offline.
+    12-26 fix: a 10-min cache froze a read taken mid-sync (2,842 while Garmin had 7,526); 'at' = Garmin's last sync time,
+    and a lower same-day read never replaces a higher one (steps only go up within a day)."""
     import time
     try:
         c = json.load(open(LIVE, encoding="utf-8"))
@@ -368,8 +370,11 @@ def live_steps(today, max_age=600):
         if here not in sys.path:   # phone_server loads this file by path, so scripts/ is not on sys.path
             sys.path.insert(0, here)
         import garmin_sync
-        st = (garmin_sync.client().get_user_summary(today.isoformat()) or {}).get("totalSteps")
-        v = dict(steps=int(st or 0), at=dt.datetime.now().strftime("%H:%M"))
+        summ = garmin_sync.client().get_user_summary(today.isoformat()) or {}
+        st = int(summ.get("totalSteps") or 0)
+        synced = str(summ.get("wellnessEndTimeLocal") or "")[11:16] or dt.datetime.now().strftime("%H:%M")
+        prev = c.get("v") if c.get("d") == today.isoformat() and ok_live(c.get("v")) else None
+        v = prev if prev and prev["steps"] > st else dict(steps=st, at=synced)
     except Exception:
         v = c.get("v") if c.get("d") == today.isoformat() else None   # Garmin unreachable: keep today's last value
     try:
