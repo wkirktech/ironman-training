@@ -21,23 +21,9 @@ DV = os.path.join(os.path.expanduser("~"), "OneDrive", "Documents", "NinjaTrader
 
 RACE = dt.date(2027, 7, 18)
 RESTART = dt.date(2026, 12, 10)
-# Plan weeks: mirror of nightly_report.WEEKS (start, end, training min target, label, points target).
+# Plan weeks come from nightly_report.WEEKS (start, end, training min target, label, points target).
 # Copied, not imported, so the phone server never loads the FIT stack. Update both together.
-WEEKS = [(dt.date(2026, 12, 1), dt.date(2026, 12, 9), 0, "Sick (paused)", 0),
-         (dt.date(2026, 12, 10), dt.date(2026, 12, 13), 70, "Comeback week 1 (short)", 12),
-         (dt.date(2026, 12, 14), dt.date(2026, 12, 20), 180, "Comeback week 2", 20),
-         (dt.date(2026, 12, 21), dt.date(2026, 12, 27), 180, "Comeback week 3", 20),
-         (dt.date(2026, 12, 28), dt.date(2027, 1, 3), 150, "Max tests + easy week", 18),
-         # Foundation blocks (plans/blocks_2027-01_02.md): 3 lift weeks (D1-D4) + a dead week with no main lifts
-         (dt.date(2027, 1, 4), dt.date(2027, 1, 10), 300, "Block 1 week 1", 28),
-         (dt.date(2027, 1, 11), dt.date(2027, 1, 17), 330, "Block 1 week 2", 28),
-         (dt.date(2027, 1, 18), dt.date(2027, 1, 24), 360, "Block 1 week 3", 28),
-         (dt.date(2027, 1, 25), dt.date(2027, 1, 31), 240, "Dead week (no main lifts)", 20),
-         (dt.date(2027, 2, 1), dt.date(2027, 2, 7), 330, "Block 2 week 1 (max tests)", 28),
-         (dt.date(2027, 2, 8), dt.date(2027, 2, 14), 360, "Block 2 week 2", 28),
-         (dt.date(2027, 2, 15), dt.date(2027, 2, 21), 390, "Block 2 week 3", 28),
-         (dt.date(2027, 2, 22), dt.date(2027, 2, 28), 270, "Dead week (no main lifts)", 20)]
-FOUNDATION_MIN, FOUNDATION_PTS = 180, 28
+from nightly_report import WEEKS, FOUNDATION_MIN, FOUNDATION_PTS   # one plan table (was a copy that went stale 12-26)
 PHASES = [("Restart plan", dt.date(2026, 12, 10), dt.date(2027, 1, 3)), ("Foundation", dt.date(2027, 1, 4), RACE)]
 STEP_GOAL = 10000
 WEEK_GOALS = {"Grip": 3, "Bands": 3, "Knee night": 7}
