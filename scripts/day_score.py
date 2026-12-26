@@ -1,7 +1,7 @@
 """Day score (user 12-24): one number per day that grows with everything done, workouts AND steps.
 
     day score = training points (nightly_report.day_points) + step points
-    step points = 7.5k 1, 10k 2, then +1 per 5k, no cap (points v2 12-26; was 1 per 2.5k to 4 at 10k, +1 per 5k to 8)
+    step points = 7.5k 1, 10k 3, then +1 per 5k, no cap (points v2 12-26; was 1 per 2.5k to 4 at 10k, +1 per 5k to 8)
     daily target = 10 Mon-Fri, 8 Sat, 7 Sun (was 6/6 until 12-26); 8 / 6 in easy weeks (max tests, dead weeks); 0 in a paused (sick) week
     week target = the sum of the daily targets; stretch = +25%
     day grade = day score vs its target: C 70%, B 85%, A 100%, A+ 130%, A++ 160%, A+++ 200% (points v2 12-26; was 120/140/160)
@@ -21,10 +21,10 @@ GRADE_RATIOS = [(2.0, "A+++"), (1.6, "A++"), (1.3, "A+"), (1.0, "A"), (0.85, "B"
 
 
 def step_pts(steps):
-    """Points v2 12-26 (user: steps were too generous): 7.5k = 1, 10k = 2, then +1 per 5k (15k = 3, 20k = 4, ...)."""
+    """Points v2 12-26 (user: steps were too generous): 7.5k = 1, 10k = 3, then +1 per 5k (15k = 4, 20k = 5, ...)."""
     if not steps or steps < 7500:
         return 0
-    return 1 if steps < 10000 else 2 + int((steps - 10000) // 5000)
+    return 1 if steps < 10000 else 3 + int((steps - 10000) // 5000)   # 10k = 3 (user 12-26)
 
 
 def easy_week(label):
