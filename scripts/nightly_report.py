@@ -84,11 +84,15 @@ BX = [("Slant-Board Squat", 0), ("Hip Thrust", 0), ("SL Deadlift", 0), ("Leg Ext
       ("KB Side Dip", 2), ("DB Curl + Press", 1), ("Mtn Climber Push-ups", 1), ("Arnold Press", 1), ("Commandos", 1),
       ("DB Hammer Curls", 1), ("SA KB Step-ups", 4), ("SA KB Bulgarian Split", 4), ("Single Leg Box Dips", 4),
       ("Pike Crawl + Taps", 4), ("Incline Push-ups", 4), ("Burpee Box Jumps", 4), ("KB Challenge 1", 5),
-      ("KB Sumo Squats", 5), ("Russian KB Swings", 5), ("Goblet Reverse Lunges", 5), ("Alt KB Snatches", 5), ("Push-ups", 5)]
+      ("KB Sumo Squats", 5), ("Russian KB Swings", 5), ("Goblet Reverse Lunges", 5), ("Alt KB Snatches", 5), ("Push-ups", 5),
+      ("KB Challenge 2", 5), ("Walking Lunge + Kickback", 5), ("Duck Walk", 5), ("Sumo Squat + RDL", 5), ("B Stance RDL", 5),
+      ("Cossack Squat", 5), ("KB Challenge 3", 5), ("Invisible Chair Step-ups", 5), ("Sumo Squat to Jump Squat", 5),
+      ("OH Front to Back Lunges", 5), ("Single Leg Deadlifts", 5), ("Alt Lateral Low Lunges", 5), ("American KB Swings", 5),
+      ("Single Leg Glute Bridges", 5)]
 BX_MODE = 20
 BX_FULL = {"CoC Gripper 1.5": 6, "KB Tib Raise": 6, "KB Foot March": 6, "KB Windmill": 6, "KB Circles": 6,
            "KB Overhead March": 6, "KB Side Dip": 6, "SA KB Step-ups": 6, "SA KB Bulgarian Split": 6,
-           "KB Challenge 1": 1}   # challenge: one entry per finished round (hold_s = round seconds)   # entries for a finished move (per-hand moves log right and left); others 3
+           "KB Challenge 1": 1, "KB Challenge 2": 1, "KB Challenge 3": 1}   # challenge: one entry per finished round (hold_s = round seconds)   # entries for a finished move (per-hand moves log right and left); others 3
 GRIP_CSV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "grip_tests.csv")
 
 
