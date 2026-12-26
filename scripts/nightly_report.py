@@ -557,6 +557,11 @@ CHAL_FULL = {"KB Challenge 3": 6}   # 35-min EMOM pays more (user 12-26); others
 CHAL_PTS, PLYO_PTS, GRIP_PER_PT = 4, 4, 3   # full challenge 4 (partial by rounds); Plyo 1 per move up to 4; 3 grip moves = 1 pt
 
 
+def cardio_pts(mins):
+    """Points v2 12-26 (Ironman volume, no cap): 1 per 10 min for the first hour, then 1 per 20 min. 3 h ride = 12."""
+    return int(min(mins, 60) // 10) + int(max(0, mins - 60) // 20)
+
+
 def forge_points(groups):
     """{"Forge": n, "Plyo box": n, "KB Challenge": n, "Grip": n} from the day's pooled Forge set groups.
     Weighted move: 1 per finished move (all sets; repeats count). Bodyweight move in FORGE_REPS: total reps // threshold,
@@ -608,7 +613,7 @@ def day_points(ss):
         elif k == "strength" and c and c["session_mode"] in (2, 3, 4, 10):
             if len(lines) >= 0.8 * len(HOME[c["session_mode"]][1]):
                 items[x["name"]] = 3
-        elif k == "cardio":   # 1 pt per 10 min (all cardio together, max 6) + cadence and easy-zone bonuses
+        elif k == "cardio":   # 1 pt per 10 min first hour, then per 20 min, no cap (all cardio together) + cadence and easy-zone bonuses
             cardio_min[0] += x["mins"]
             items[x["name"]] = items.get(x["name"], 0)
             r = x["r"]
@@ -627,7 +632,7 @@ def day_points(ss):
     if cardio:   # minutes points go on the first cardio session's name
         for n in cardio:
             items.pop(n, None)
-        items[cardio[0] if len(set(cardio)) == 1 else "Cardio"] = min(6, int(cardio_min[0] // 10))
+        items[cardio[0] if len(set(cardio)) == 1 else "Cardio"] = cardio_pts(cardio_min[0])
     for lst in ("Bands A", "Bands B"):
         need = len(HOME[7 if lst == "Bands A" else 8][1])
         if len(names.get(lst, ())) >= need - 1:   # bands A and B each score (user 12-12)
