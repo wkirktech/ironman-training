@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Points table</title>
-<meta name="claude:search" content="A printable one-page reference of how training points are scored: daily targets, day grades, strength moves, kettlebell challenges, grip work, cardio and steps. Black and white tables in a crisp Swiss timetable style with red highlights, laid out in two columns for printing. Also called a scoring sheet or points cheat sheet.">
+<meta name="claude:search" content="A printable one-page reference of how training points are scored: daily and weekly targets to race day, day grades, strength moves, kettlebell challenges, grip work, cardio and steps. Black and white tables in a crisp Swiss timetable style with red highlights, laid out in two columns for printing. Also called a scoring sheet or points cheat sheet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
@@ -33,6 +33,7 @@ td:last-child{text-align:right;font-weight:700;padding-left:12px;white-space:now
 td small{display:block;font-weight:400;color:var(--grey);font-size:13px}
 .r{color:var(--red)}
 .note{color:var(--grey);font-size:13px;margin:6px 0 0}
+.weeks{margin:0 0 26px}.weeks td:nth-child(2){text-align:right;font-weight:400;color:var(--grey)}.weeks td:last-child{color:var(--red)}
 @media print{:root{color-scheme:light}main{padding:0;border-top-width:6px;max-width:none}body{font-size:11.5px}h1{font-size:30px}.big b{font-size:30px}h2{font-size:14px}td{padding:2.5px 0}.cols{columns:2;column-gap:24px}section{margin-bottom:12px}@page{margin:12mm}}
 </style>
 </head>
@@ -59,6 +60,20 @@ td small{display:block;font-weight:400;color:var(--grey);font-size:13px}
     <p class="note">A = target hit. Week target is the sum of the days: 65 in a normal week.</p>
   </div>
 </div>
+
+<section class="weeks">
+  <h2>Weekly targets to race day (Jul 18, 2027)</h2>
+  <table>
+    <tr><td>Comeback week 3 · Dec 21–27</td><td>3 h</td><td>32 pts</td></tr>
+    <tr><td>Max tests + easy week · Dec 28–Jan 3</td><td>2.5 h</td><td>29 pts</td></tr>
+    <tr><td>Lift blocks · Jan 4–Feb 28<small>3 lift weeks, then a dead week (32 pts)</small></td><td>5–6.5 h</td><td>45 pts</td></tr>
+    <tr><td>Base · Mar 1–28<small>easy 4th week: 5 h, 40 pts</small></td><td>6–7 h</td><td>45–50 pts</td></tr>
+    <tr><td>Build · Mar 29–Jun 20<small>3 rising weeks, then an easy week, three times</small></td><td>7–10 h</td><td>50–65 pts</td></tr>
+    <tr><td>Peak · Jun 21–27<small>race rehearsal about Jun 27</small></td><td>8 h</td><td>55 pts</td></tr>
+    <tr><td>Taper + race week · Jun 28–Jul 18</td><td>6 / 5 / 4 h</td><td>45 / 40 / 35 pts</td></tr>
+  </table>
+  <p class="note">Training points only (no steps). Weeks with "easy", "dead" or "max test" in the name drop the daily targets to 8 on weekdays and 6 on weekends.</p>
+</section>
 
 <div class="cols" id="cols"></div>
 </main>
