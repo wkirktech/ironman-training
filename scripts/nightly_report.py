@@ -509,11 +509,14 @@ def session(r, cache={}):
     return dict(x, r=r, mins=forge_active_min(x["coach"]) if x["coach"] and x["coach"]["session_mode"] == BX_MODE and x["coach"]["sets"] else r["mins"])
 
 
+FORGE_MAX_MIN = 60   # one Forge/Grip session never counts more than an hour (user 12-26)
+
+
 def forge_active_min(c, gap_cap=5):
     """Forge/Grip minutes = time between sets, each gap capped at 5 min, + 1 (user 12-26: a session left running on the
     watch counted 144 min for 13 sets). The first set's time from the start counts too, capped the same way."""
     secs = [0] + [s["sec"] for s in c["sets"]]
-    return 1 + sum(min(b - a, gap_cap * 60) for a, b in zip(secs, secs[1:])) / 60
+    return min(FORGE_MAX_MIN, 1 + sum(min(b - a, gap_cap * 60) for a, b in zip(secs, secs[1:])) / 60)
 
 
 def day_sessions(rows, d):
