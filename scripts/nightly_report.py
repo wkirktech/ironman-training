@@ -81,7 +81,8 @@ BX = [("Slant-Board Squat", 0), ("Hip Thrust", 0), ("SL Deadlift", 0), ("Leg Ext
       ("Weighted Back Ext", 2), ("Grip Test", 3), ("CoC Gripper 1.5", 3), ("Wrist Roller", 3), ("Rope Pull-ups", 3),
       ("Rope Hang", 3), ("Deep Push-ups", 1), ("Weighted Calf Raise", 0), ("Hanging Leg Raises", 2),
       ("KB Tib Raise", 0), ("KB Foot March", 0), ("KB Windmill", 2), ("KB Circles", 2), ("KB Overhead March", 2),
-      ("KB Side Dip", 2)]
+      ("KB Side Dip", 2), ("DB Curl + Press", 1), ("Mtn Climber Push-ups", 1), ("Arnold Press", 1), ("Commandos", 1),
+      ("DB Hammer Curls", 1)]
 BX_MODE = 20
 BX_FULL = {"CoC Gripper 1.5": 6, "KB Tib Raise": 6, "KB Foot March": 6, "KB Windmill": 6, "KB Circles": 6,
            "KB Overhead March": 6, "KB Side Dip": 6}   # entries for a finished move (per-hand moves log right and left); others 3
