@@ -65,7 +65,7 @@ FOUNDATION_MIN = 180   # after the restart: Foundation 3-5 h a week (Mon-Sun)
 # Iron Coach names (mirror of garmin-lift-coach source/Program.mc; update both together)
 LIFT_DAYS = [("D1 Squat", "Front Squat", "Double-KB Front Squat"),
              ("D2 Bench", "Bench Press", "Ring Push-ups"),
-             ("D3 Deadlift", "Trap Bar Deadlift", "Double-KB Deadlift"),
+             ("D3 Deadlift", "Deadlift", "Double-KB Deadlift"),   # conventional barbell (user 12-31; was Trap Bar)
              ("D4 Press", "Overhead Press", "Double-KB Press")]
 HOME = {2: ("Home A Vest", ["Vest Pull-ups", "Vest Dips", "Negative Pull-ups", "Weighted Knee Raise", "Plank", "Plank Burnout", "Vest Push-ups"]),
         3: ("Home B", ["Back Extension", "Lunge (1 KB)", "SL Deadlift", "Wall Sit", "Wall Sit Burnout", "KB Gorilla Row", "Single KB Swing"]),
@@ -109,7 +109,7 @@ BX = [("Slant-Board Squat", 0), ("Hip Thrust", 0), ("SL Deadlift", 0), ("Leg Ext
       ("KB Challenge 2", 5), ("Walking Lunge + Kickback", 5), ("Duck Walk", 5), ("Sumo Squat + RDL", 5), ("B Stance RDL", 5),
       ("Cossack Squat", 5), ("KB Challenge 3", 5), ("Invisible Chair Step-ups", 5), ("Sumo Squat to Jump Squat", 5),
       ("OH Front to Back Lunges", 5), ("Single Leg Deadlifts", 5), ("Alt Lateral Low Lunges", 5), ("American KB Swings", 5),
-      ("Single Leg Glute Bridges", 5)]
+      ("Single Leg Glute Bridges", 5), ("Wall Sit", 0)]
 BX_MODE = 20
 BX_FULL = {"CoC Gripper 1.5": 6, "KB Tib Raise": 6, "KB Foot March": 6, "KB Windmill": 6, "KB Circles": 6,
            "KB Overhead March": 6, "KB Side Dip": 6, "SA KB Step-ups": 6, "SA KB Bulgarian Split": 6,
@@ -936,7 +936,7 @@ def max_test_lines(today, day):
                 best[d[1]] = max(best.get(d[1], 0), s["set_weight"] if s["set_reps"] else 0)
     if not best:
         return []
-    alias = {"Trap Bar Deadlift": ("Trap Bar Deadlift", "Deadlift")}
+    alias = {"Deadlift": ("Trap Bar Deadlift", "Deadlift")}
     prev = {}
     path = os.path.join(ir.ROOT, "data", "export", "lifts.csv")
     if os.path.exists(path):

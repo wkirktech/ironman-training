@@ -565,6 +565,10 @@ th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.
 <div class="card"><h2>Grip strength</h2><p class="sub">Weekly high score per hand · lb</p><div class="legend"><span><i style="background:var(--c1)"></i>Right</span><span><i style="background:var(--c2)"></i>Left</span></div><div class="chart" id="cgrip"></div></div>
 </div>
 <div class="grid2">
+<div class="card"><h2>Hang + wall sit</h2><p class="sub" id="hsubh">Longest hold per day · seconds</p><div class="legend"><span><i style="background:var(--c3)"></i>Rope hang</span><span><i style="background:var(--c4)"></i>Wall sit</span></div><div class="chart" id="chold"></div></div>
+<div class="card"><h2>Forge moves <small id="nmov" style="color:var(--mute);font-weight:400"></small></h2><p class="sub">Last session's best set vs your best ever · 🏆 = PR that day · reps = last 4 weeks</p><div class="tbox"><table id="mov"></table></div></div>
+</div>
+<div class="grid2">
 <div class="card"><h2>Bike cadence</h2><p class="sub">Average rpm per ride · dashed = 80 target</p><div class="chart" id="crpm"></div></div>
 <div class="card"><h2>Run cadence</h2><p class="sub">Steps per minute on runs the watch saved as a run (outdoor or treadmill) · 170+ = shorter, softer strides</p><div class="chart" id="cspm"></div></div>
 </div>
@@ -769,11 +773,18 @@ function render() {
   lines($("#cgrip"), [{name: "Right", color: "var(--c1)", pts: D.grip.filter(g => g.date >= lo).map(g => ({d: g.date, v: g.right}))}, {name: "Left", color: "var(--c2)", pts: D.grip.filter(g => g.date >= lo).map(g => ({d: g.date, v: g.left}))}], {aria: "Grip strength", empty: "No grip tests in this range.", endLabel: true});
   lines($("#crpm"), [{name: "rpm", color: "var(--c4)", pts: days.filter(d => d.rpm).map(d => ({d: d.d, v: d.rpm}))}], {aria: "Bike cadence", ref: 80, short: true, endLabel: true, empty: "No rides in this range."});
   lines($("#cspm"), [{name: "spm", color: "var(--c2)", pts: days.filter(d => d.spm).map(d => ({d: d.d, v: d.spm}))}], {aria: "Run cadence", ref: 170, short: true, endLabel: true, empty: "No runs in this range."});
+  const H = D.holds || {}, rec = k => Math.max(0, ...(H[k] || []).map(p => p.v));
+  $("#hsubh").textContent = `Longest hold per day · seconds · records: rope hang ${rec("Rope hang") || "–"} s, wall sit ${rec("Wall sit") || "–"} s`;
+  lines($("#chold"), [{name: "Rope hang", color: "var(--c3)", pts: (H["Rope hang"] || []).filter(p => p.d >= lo)}, {name: "Wall sit", color: "var(--c4)", pts: (H["Wall sit"] || []).filter(p => p.d >= lo)}], {aria: "Hang and wall sit holds", empty: "No holds in this range.", endLabel: true});
+  const M = (D.moves || []).filter(m => m.last_d >= lo); $("#nmov").textContent = M.length ? `${M.length}` : "";
+  $("#mov").innerHTML = "<thead><tr><th>Move</th><th>Last</th><th class=n>Set</th><th class=n>Best</th><th class=n>Reps</th></tr></thead><tbody>" +
+    (M.map(m => `<tr><td>${esc(m.move)}</td><td>${md(m.last_d)}</td><td class=n>${esc(m.last)}${m.status === "new" ? " 🏆" : ""}</td><td class=n>${esc(m.best)}</td><td class=n>${m.reps28 || "–"}</td></tr>`).join("")
+    || '<tr><td colspan="5" class="empty">No Forge moves in this range.</td></tr>') + "</tbody>";
   const R = sx.slice().reverse(); $("#nses").textContent = R.length ? `${R.length}` : "";
-  $("#ses").innerHTML = "<thead><tr><th>Date</th><th>Start</th><th>Workout</th><th class=n>Min</th><th class=n>Avg HR</th><th class=n>Z2</th><th class=n>Load</th><th class=n>Mi</th><th class=n>Sets</th><th class=n>Top lb</th></tr></thead><tbody>" +
+  $("#ses").innerHTML = "<thead><tr><th>Date</th><th>Start</th><th>Workout</th><th class=n>Min</th><th class=n>Avg HR</th><th class=n>Z2</th><th class=n>Load</th><th class=n>Mi</th><th class=n>Sets</th><th class=n>Reps</th><th class=n>Volume lb</th><th class=n>Top lb</th></tr></thead><tbody>" +
     (R.map(s => `<tr><td>${wd(s.date)} ${md(s.date)}</td><td>${esc(s.start)}</td><td><span class="tag" style="background:${CATS[s.cat][1]}"></span>${esc(s.workout)}</td><td class=n>${Math.round(s.minutes || 0)}</td>
-    <td class=n>${s.avg_hr || "–"}</td><td class=n>${s.z2_min ? Math.round(s.z2_min) : "–"}</td><td class=n>${s.load || "–"}</td><td class=n>${s.miles ? s.miles.toFixed(2) : "–"}</td><td class=n>${s.sets || "–"}</td><td class=n>${s.top_lb || "–"}</td></tr>`).join("")
-    || '<tr><td colspan="10" class="empty">No sessions.</td></tr>') + "</tbody>";
+    <td class=n>${s.avg_hr || "–"}</td><td class=n>${s.z2_min ? Math.round(s.z2_min) : "–"}</td><td class=n>${s.load || "–"}</td><td class=n>${s.miles ? s.miles.toFixed(2) : "–"}</td><td class=n>${s.sets || "–"}</td><td class=n>${s.reps || "–"}</td><td class=n>${s.volume_lb ? Math.round(s.volume_lb).toLocaleString() : "–"}</td><td class=n>${s.top_lb || "–"}</td></tr>`).join("")
+    || '<tr><td colspan="12" class="empty">No sessions.</td></tr>') + "</tbody>";
 }
 $("#hsub").textContent = `${S.race_days} days to race · data ${S.built}`;
 $("#range").addEventListener("change", render); $("#type").addEventListener("change", render);
@@ -783,10 +794,59 @@ hero(); calendar(); render();
 </script></body></html>"""
 
 
+HOLDS = {"Rope hang": ("Grip: Rope Hang",), "Wall sit": ("Forge: Wall Sit", "Wall Sit", "Wall Sit Burnout")}
+
+
+def forge_moves():
+    """Per Forge / Grip move (user 12-31): last day's best set vs the best ever, and reps over the last 28 days.
+    Weighted = heaviest lb (then reps), bodyweight = most reps in a set, holds = longest seconds. Challenge rounds left out."""
+    today = TODAY()
+    lo = (today - dt.timedelta(days=28)).isoformat()
+    days = {}   # move -> date -> dict(best key, text, reps)
+    for r in _read("lifts.csv"):
+        part, _, move = r["exercise"].partition(": ")
+        if part not in ("Forge", "Grip") or move in ("Grip Test",) or move.startswith("KB Challenge"):
+            continue
+        w, n, h = _num(r["weight_lb"]) or 0, _num(r["reps"]) or 0, _num(r["hold_s"]) or 0
+        if not (n or h):
+            continue
+        key = (0, h, 0) if h and not w else (1, w, n) if w else (0, n, 0)
+        txt = f"{h:g} s" if h and not w else f"{w:g} x {n:g}" if w else f"{n:g} reps"
+        d = days.setdefault(move, {}).setdefault(r["date"], dict(k=(-1,), t="", reps=0))
+        d["reps"] += n
+        if key > d["k"]:
+            d.update(k=key, t=txt)
+    out = []
+    for move, by in days.items():
+        ds = sorted(by)
+        last = by[ds[-1]]
+        best_d = max(ds, key=lambda x: (by[x]["k"], x))
+        prev = max((by[x]["k"] for x in ds[:-1]), default=None)
+        status = "new" if prev is None or last["k"] > prev else "tie" if last["k"] == prev else "below"
+        out.append(dict(move=move, grip=move in GRIP_MOVES, last_d=ds[-1], last=last["t"], best=by[best_d]["t"],
+                        best_d=best_d, status="first" if prev is None else status, days=len(ds),
+                        reps28=round(sum(by[x]["reps"] for x in ds if x >= lo))))
+    return sorted(out, key=lambda x: (x["last_d"], x["move"]), reverse=True)
+
+
+GRIP_MOVES = {"CoC Gripper 1.5", "Wrist Roller", "Rope Pull-ups", "Rope Hang"}
+
+
+def holds():
+    """{"Rope hang": [{d, v}], "Wall sit": [...]}: the day's longest hold in seconds (Forge, Iron Coach home days)."""
+    out = {k: {} for k in HOLDS}
+    for r in _read("lifts.csv"):
+        h = _num(r["hold_s"])
+        for k, names in HOLDS.items():
+            if h and r["exercise"] in names and h > out[k].get(r["date"], 0):
+                out[k][r["date"]] = h
+    return {k: [dict(d=d, v=v) for d, v in sorted(by.items())] for k, by in out.items()}
+
+
 def page():
     data = load()
     rows, sessions, lifts, grip = data
-    payload = dict(days=rows, sessions=sessions, lifts=lifts, grip=grip, plan=planned(sessions, rows),
+    payload = dict(days=rows, sessions=sessions, lifts=lifts, grip=grip, plan=planned(sessions, rows), moves=forge_moves(), holds=holds(),
                    weeks=[[a.isoformat(), b.isoformat(), m, l, p] for a, b, m, l, p in WEEKS], fpts=FOUNDATION_PTS,
                    phases=[[n, a.isoformat(), b.isoformat()] for n, a, b in PHASES])
     j = lambda o: json.dumps(o, separators=(",", ":")).replace("</", "<\\/")

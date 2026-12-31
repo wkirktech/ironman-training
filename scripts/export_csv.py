@@ -65,7 +65,9 @@ def export(rows=None, hist=None):
         for x in ss:
             ls = watch_sets(x)
             lifts += ls
-            work = [l for l in ls if l["kind"] in ("work", "power", "burnout") and l["reps"]]
+            # reps + lb volume (user 12-31): lifts, Forge and Grip sets, made max singles; not warm-ups or challenge round markers
+            work = [l for l in ls if l["kind"] in ("work", "power", "burnout", "pyramid", "aux", "bonus", "bonus app", "max test")
+                    and l["reps"] and not l["exercise"].startswith("Forge: KB Challenge")]
             sess.append(dict(date=d.isoformat(), start=x["r"]["t"].strftime("%H:%M"), workout=x["name"], type=x["kind"],
                              minutes=round(x["mins"], 1), avg_hr=round(x["r"]["hr"]) if x["r"]["hr"] else "",
                              max_hr=round(x["r"]["maxhr"]) if x["r"]["maxhr"] else "", miles=round(x["r"]["mi"], 2) if x["r"]["mi"] >= 0.05 else "",
