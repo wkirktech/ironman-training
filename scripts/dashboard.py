@@ -23,6 +23,7 @@ RACE = dt.date(2027, 7, 18)
 RESTART = dt.date(2026, 12, 10)
 # Plan weeks come from nightly_report.WEEKS (start, end, training min target, label, points target).
 # Copied, not imported, so the phone server never loads the FIT stack. Update both together.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # phone_server loads this file by path from another folder
 from nightly_report import WEEKS, FOUNDATION_MIN, FOUNDATION_PTS   # one plan table (was a copy that went stale 12-26)
 PHASES = [("Restart plan", dt.date(2026, 12, 10), dt.date(2027, 1, 3)), ("Foundation", dt.date(2027, 1, 4), RACE)]
 STEP_GOAL = 10000
