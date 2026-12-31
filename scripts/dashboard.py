@@ -927,7 +927,12 @@ h1{{font-size:18px;margin:0;color:#39ff6a;letter-spacing:.06em}}.sub{{color:#9c9
 
 
 if __name__ == "__main__":
-    if "--card" in sys.argv:
+    if "--emit" in sys.argv:   # phone_server runs this in a fresh process per request: page | summary | month [YYYY-MM]
+        kind = sys.argv[sys.argv.index("--emit") + 1]
+        rest = sys.argv[sys.argv.index("--emit") + 2:]
+        out = page() if kind == "page" else json.dumps(summary() if kind == "summary" else month_json(rest[0] if rest else None))
+        sys.stdout.buffer.write(out.encode("utf-8"))
+    elif "--card" in sys.argv:
         print(card(post="--post" in sys.argv))
     elif "--summary" in sys.argv:
         print(json.dumps(summary(), indent=1))

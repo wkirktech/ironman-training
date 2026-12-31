@@ -4,7 +4,7 @@
 
 Checks:
   1. phone server endpoints answer 200 (the /ironman page broke twice in December from module loading)
-  2. dashboard.py loads the way phone_server loads it (by path, as "ironman_dashboard") and as a plain import
+  2. dashboard.py --emit page/summary/month works (phone_server runs it in a fresh process; last good copy if not)
   3. nightly BX list matches the Forge watch app's Moves.ALL name for name (the FIT exercise index)
   4. nightly builds a past day without pulling or posting
 """
@@ -34,14 +34,14 @@ def check_endpoints():
 
 
 def check_dashboard_load():
+    """The way phone_server builds it: a fresh process per request (works even when the server is off)."""
+    import subprocess
     bad = []
-    for name in ("ironman_dashboard", "ironman_dashboard"):   # twice: phone_server reloads per request
-        try:
-            spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, "dashboard.py"))
-            spec.loader.exec_module(importlib.util.module_from_spec(spec))
-        except Exception as ex:
-            bad.append(f"load by path: {type(ex).__name__}: {ex}")
-            break
+    for kind in ("page", "summary", "month"):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "dashboard.py"), "--emit", kind], capture_output=True,
+                           timeout=90, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        if r.returncode or not r.stdout:
+            bad.append(f"--emit {kind}: " + r.stderr.decode("utf-8", "replace").strip().splitlines()[-1:][0:1].__str__())
     return bad
 
 
