@@ -916,6 +916,9 @@ def build(rows, day, hist):
     if g:
         msg.append(g)
     msg += max_test_lines(today, day)
+    fp = forge_pr_line(today, day)
+    if fp:
+        msg.append(fp)
     if flags:
         msg.append("⚠ **Missing weights:** " + ", ".join(flags) + ". Reply with them.")
     return "\n".join(h), "\n".join(msg)
@@ -954,6 +957,60 @@ def max_test_lines(today, day):
         tail = f" (was {p:g}, {b - p:+g})" + (" **PR!**" if b > p else "") if p else ""
         out.append(f"Max test: {lift} **{b:g}**{tail}")
     return out
+
+
+def forge_best(w, n, h):
+    """(sort key, text) for one Forge / Grip set, shared with dashboard.forge_moves (user 12-31): weighted = heaviest lb
+    then reps, bodyweight = most reps in a set, hold = longest seconds. None for an empty set."""
+    w, n, h = w or 0, n or 0, h or 0
+    if h and not w:
+        return (0, h, 0), f"{h:g} s"
+    if w and n:
+        return (1, w, n), f"{w:g} x {n:g}"
+    if n:
+        return (0, n, 0), f"{n:g} reps"
+    return None
+
+
+def forge_skip(move):
+    return move == "Grip Test" or move.startswith("KB Challenge")
+
+
+def forge_pr_line(today, day):
+    """'🏆 Forge PRs: KB Circles 70 x 8 (was 65 x 8) · Wall Sit 75 s (was 70 s)' vs every day before today (lifts.csv);
+    moves done for the first time are listed after 'new:'."""
+    import csv
+    best = {}
+    for x in today:
+        c = x["coach"]
+        if not (c and c["session_mode"] == BX_MODE and c["sets"]):
+            continue
+        for nm, ss_ in set_groups(c)[1].items():
+            part, _, move = nm.partition(": ")
+            if part not in ("Forge", "Grip") or forge_skip(move):
+                continue
+            for st in ss_:
+                b = forge_best(st.get("set_weight"), st.get("set_reps"), st.get("hold_s"))
+                if b and b > best.get(move, ((-1,), ""))[:2]:
+                    best[move] = b
+    if not best:
+        return None
+    prev = {}
+    path = os.path.join(ir.ROOT, "data", "export", "lifts.csv")
+    if os.path.exists(path):
+        num = lambda v: float(v) if v else 0
+        for r in csv.DictReader(open(path, encoding="utf-8")):
+            part, _, move = r["exercise"].partition(": ")
+            if r["date"] < str(day) and part in ("Forge", "Grip") and move in best:
+                b = forge_best(num(r["weight_lb"]), num(r["reps"]), num(r["hold_s"]))
+                if b and b > prev.get(move, ((-1,), ""))[:2]:
+                    prev[move] = b
+    prs = [f"{m} **{b[1]}** (was {prev[m][1]})" for m, b in best.items() if m in prev and b[0] > prev[m][0]]
+    new = [m for m in best if m not in prev]
+    if not prs and not new:
+        return None
+    return ("🏆 **Forge PRs:** " + (" · ".join(prs) if prs else "none today")
+            + (f" · new: {', '.join(new)}" if new else ""))
 
 
 def grip_line(today, day):

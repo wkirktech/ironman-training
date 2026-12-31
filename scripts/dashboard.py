@@ -24,7 +24,9 @@ RESTART = dt.date(2026, 12, 10)
 # Plan weeks come from nightly_report.WEEKS (start, end, training min target, label, points target).
 # Copied, not imported, so the phone server never loads the FIT stack. Update both together.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # phone_server loads this file by path from another folder
-from nightly_report import WEEKS, FOUNDATION_MIN, FOUNDATION_PTS   # one plan table (was a copy that went stale 12-26)
+if __name__ == "ironman_dashboard":   # phone_server reloads this file per request: reload the nightly too, or new names are missing
+    sys.modules.pop("nightly_report", None)
+from nightly_report import WEEKS, FOUNDATION_MIN, FOUNDATION_PTS, forge_best, forge_skip   # one plan table (was a copy that went stale 12-26)
 PHASES = [("Restart plan", dt.date(2026, 12, 10), dt.date(2027, 1, 3)), ("Foundation", dt.date(2027, 1, 4), RACE)]
 STEP_GOAL = 10000
 WEEK_GOALS = {"Grip": 3, "Bands": 3, "Knee night": 7}
@@ -805,13 +807,13 @@ def forge_moves():
     days = {}   # move -> date -> dict(best key, text, reps)
     for r in _read("lifts.csv"):
         part, _, move = r["exercise"].partition(": ")
-        if part not in ("Forge", "Grip") or move in ("Grip Test",) or move.startswith("KB Challenge"):
+        if part not in ("Forge", "Grip") or forge_skip(move):
             continue
-        w, n, h = _num(r["weight_lb"]) or 0, _num(r["reps"]) or 0, _num(r["hold_s"]) or 0
-        if not (n or h):
+        n = _num(r["reps"]) or 0
+        fb = forge_best(_num(r["weight_lb"]), n, _num(r["hold_s"]))   # same rules as the nightly PR line
+        if not fb:
             continue
-        key = (0, h, 0) if h and not w else (1, w, n) if w else (0, n, 0)
-        txt = f"{h:g} s" if h and not w else f"{w:g} x {n:g}" if w else f"{n:g} reps"
+        key, txt = fb
         d = days.setdefault(move, {}).setdefault(r["date"], dict(k=(-1,), t="", reps=0))
         d["reps"] += n
         if key > d["k"]:
