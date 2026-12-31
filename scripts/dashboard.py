@@ -22,7 +22,7 @@ DV = os.path.join(os.path.expanduser("~"), "OneDrive", "Documents", "NinjaTrader
 RACE = dt.date(2027, 7, 18)
 RESTART = dt.date(2026, 12, 10)
 # Plan weeks come from nightly_report.WEEKS (start, end, training min target, label, points target).
-# Copied, not imported, so the phone server never loads the FIT stack. Update both together.
+# Imported (one table). After changing this file or nightly_report.py run: python scripts/smoke_check.py
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # phone_server loads this file by path from another folder
 if __name__ == "ironman_dashboard":   # phone_server reloads this file per request: reload the nightly too, or new names are missing
     sys.modules.pop("nightly_report", None)

@@ -1092,6 +1092,11 @@ def main():
         msg += day_sync.health_note(sync_status) if "--no-pull" not in args else ""
     except Exception as e:
         msg += f"\n⚠️ sync health check failed ({type(e).__name__})"
+    try:
+        import smoke_check   # phone /ironman broke twice in December unnoticed: say so in the post
+        msg += smoke_check.health_note()
+    except Exception as e:
+        msg += f"\n⚠️ phone check failed ({type(e).__name__})"
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"nightly_{day:%Y-%m-%d}.html")
     open(path, "w", encoding="utf-8").write(html)
